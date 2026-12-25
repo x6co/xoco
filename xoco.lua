@@ -56852,7 +56852,7 @@ do
         if not (aV.hrp and aV.hrp.Parent) then return end
         aY = aU:_fireMelee(aV.item, aW, aV.hrp)
       else
-        aY = aU:_fireAt(aV.item, aW, aV.origin, aV.aimPos, aV.manip)
+        aY = aU:_fireAt(aV.item, aW, aV.origin, aV.lead and (aW.Position + aV.lead) or aV.aimPos, aV.manip)
       end
       if aY and aX then
         am.NotifyShotFired({
@@ -56874,6 +56874,7 @@ do
       if a1 == nil then return false end
       local a2 = (typeof(aY) == "Vector3" and aY) or aW.Position
       local a3 = CFrame.new((math.random() - 0.5) * 0.1, (math.random() - 0.5) * 0.1, (math.random() - 0.5) * 0.1)
+      if (a2 - aX).Magnitude < 0.05 then a2 = a2 + Vector3.new(0, 0.1, 0) end
       local a6 = aM(CFrame.lookAt(aX, a2))
       local a7 = {[aG] = {[aH] = a6, [aI] = a6, [aJ] = aW, [aK] = aM(a3)}}
       if aV.Name == "Revolver" then a7[utf8.char(3)] = true end
@@ -57318,6 +57319,7 @@ do
             a.zWall().noteShot(aV._wallKey)
           end
           aV:_queueShot(a0, a7, bc, bb, a8:GetPlayer(), a3 ~= nil)
+          if aV._pendingShot then aV._pendingShot.lead = lead end
         else
           aV._pendingShot = nil
         end
@@ -70809,6 +70811,344 @@ do
 end
 do
   local function __modImpl()
+    local RunService, Workspace = __S.RunService, __S.Workspace
+    local M = {}
+    local EFFECTS = {"Snowflakes", "Rain", "Blossom", "Aurora"}
+    local function rnd(a, b) return a + math.random() * (b - a) end
+    local function frame(parent, props)
+      local f = Instance.new("Frame")
+      f.BorderSizePixel = 0
+      f.BackgroundTransparency = 1
+      for k, v in pairs(props) do f[k] = v end
+      f.Parent = parent
+      return f
+    end
+    local function corner(f, r)
+      local c = Instance.new("UICorner")
+      c.CornerRadius = UDim.new(r, 0)
+      c.Parent = f
+    end
+    local function gradient(f, seq, rot, tr)
+      local g = Instance.new("UIGradient")
+      g.Color = seq
+      g.Rotation = rot or 0
+      if tr then g.Transparency = tr end
+      g.Parent = f
+      return g
+    end
+    local function solid(parent, props, r)
+      props.BackgroundTransparency = props.BackgroundTransparency or 0
+      local f = frame(parent, props)
+      if r then corner(f, r) end
+      return f
+    end
+    local function holder()
+      local r = Instance.new("Frame")
+      r.BackgroundTransparency = 1
+      r.BorderSizePixel = 0
+      r.AnchorPoint = Vector2.new(0.5, 0.5)
+      r.Position = UDim2.fromScale(0.5, 0.5)
+      r.Size = UDim2.fromScale(1, 1)
+      return r
+    end
+    local ICE = Color3.fromRGB(226, 243, 255)
+    local function snowTemplate()
+      local root = holder()
+      for k = 0, 2 do
+        local arm = frame(root, {Size = UDim2.fromScale(1, 1), Rotation = k * 60})
+        local bar = solid(arm, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.05, 0.98), BackgroundColor3 = ICE}, 0.5)
+        gradient(bar, ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 225, 255)), 90)
+        for _, lv in ipairs({{0.2, 0.26}, {0.35, 0.17}}) do
+          for _, sgn in ipairs({1, -1}) do
+            for _, side in ipairs({1, -1}) do
+              local phi = math.rad(52)
+              local dx, dy = side * math.sin(phi), -sgn * math.cos(phi)
+              local ox, oy = 0.5, 0.5 - sgn * lv[1]
+              local L = lv[2]
+              local br = solid(arm, {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(ox + dx * L / 2, oy + dy * L / 2),
+                Size = UDim2.fromScale(L, 0.034),
+                Rotation = math.deg(math.atan2(dy, dx)),
+                BackgroundColor3 = ICE
+              }, 0.5)
+              gradient(br, ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(180, 220, 255)), 0)
+            end
+          end
+        end
+        solid(arm, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.01), Size = UDim2.fromScale(0.07, 0.07), BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
+        solid(arm, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.99), Size = UDim2.fromScale(0.07, 0.07), BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
+      end
+      solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.16, 0.16), BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
+      return root
+    end
+    local function bokehTemplate()
+      local root = holder()
+      local d = solid(root, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25}, 0.5)
+      gradient(d, ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 230, 255)), 90, NumberSequence.new({NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0.6)}))
+      return root
+    end
+    local function petal(parent, w, h, cx, cy, rot, tip, base)
+      local p = solid(parent, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(cx, cy), Size = UDim2.fromScale(w, h), Rotation = rot, BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
+      gradient(p, ColorSequence.new(tip, base), 90)
+      local st = Instance.new("UIStroke")
+      st.Thickness = 1
+      st.Transparency = 0.55
+      st.Color = Color3.fromRGB(255, 225, 235)
+      st.Parent = p
+      return p
+    end
+    local function flowerTemplate(tip, base)
+      local root = holder()
+      for k = 0, 4 do
+        local a = math.rad(k * 72)
+        petal(root, 0.34, 0.5, 0.5 + 0.2 * math.sin(a), 0.5 - 0.2 * math.cos(a), k * 72, tip, base)
+      end
+      solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.13, 0.13), BackgroundColor3 = Color3.fromRGB(255, 205, 90)}, 0.5)
+      for k = 0, 6 do
+        local a = math.rad(k * 51)
+        solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.1 * math.sin(a), 0.5 - 0.1 * math.cos(a)), Size = UDim2.fromScale(0.03, 0.03), BackgroundColor3 = Color3.fromRGB(205, 70, 110)}, 0.5)
+      end
+      return root
+    end
+    local function petalTemplate(tip, base)
+      local root = holder()
+      petal(root, 0.5, 0.86, 0.5, 0.5, 0, tip, base)
+      solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.02, 0.5), BackgroundColor3 = Color3.fromRGB(255, 235, 242), BackgroundTransparency = 0.5}, 0.5)
+      return root
+    end
+    local function rainTemplate()
+      local root = holder()
+      local s = solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromRGB(205, 228, 255), Rotation = 7}, 0.5)
+      gradient(s, ColorSequence.new(Color3.fromRGB(235, 245, 255), Color3.fromRGB(150, 190, 240)), 90, NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.55), NumberSequenceKeypoint.new(1, 0.1)}))
+      return root
+    end
+    local function mkPart(folder)
+      local p = Instance.new("Part")
+      p.Anchored = true
+      p.CanCollide = false
+      p.CanQuery = false
+      p.CanTouch = false
+      p.CastShadow = false
+      p.Transparency = 1
+      p.Size = Vector3.new(0.1, 0.1, 0.1)
+      p.Parent = folder
+      return p
+    end
+    local function mkBillboard(part, template, w, h, maxDist)
+      local g = Instance.new("BillboardGui")
+      g.Adornee = part
+      g.AlwaysOnTop = false
+      g.LightInfluence = 0
+      g.Size = UDim2.fromScale(w, h)
+      g.MaxDistance = maxDist or 160
+      g.ResetOnSpawn = false
+      local c = template:Clone()
+      c.Parent = g
+      g.Parent = part
+      return g, c
+    end
+    local BX, HU, HD = 42, 32, 38
+    local function wrapBox(p, C)
+      local dx, dy, dz = p.X - C.X, p.Y - C.Y, p.Z - C.Z
+      if dx > BX then dx -= 2 * BX elseif dx < -BX then dx += 2 * BX end
+      if dz > BX then dz -= 2 * BX elseif dz < -BX then dz += 2 * BX end
+      local top = HU + HD
+      if dy < -HD then dy += top elseif dy > HU then dy -= top end
+      return Vector3.new(C.X + dx, C.Y + dy, C.Z + dz)
+    end
+    local function spawnBox(C)
+      return Vector3.new(C.X + rnd(-BX, BX), C.Y + rnd(-HD, HU), C.Z + rnd(-BX, BX))
+    end
+    local function buildFalling(folder, kind)
+      local list = {}
+      local tpls = {}
+      local count
+      if kind == "Snowflakes" then
+        tpls = {snowTemplate(), bokehTemplate()}
+        count = 100
+      elseif kind == "Rain" then
+        tpls = {rainTemplate()}
+        count = 280
+      else
+        tpls = {
+          flowerTemplate(Color3.fromRGB(255, 140, 178), Color3.fromRGB(255, 240, 246)),
+          flowerTemplate(Color3.fromRGB(255, 176, 202), Color3.fromRGB(255, 250, 252)),
+          petalTemplate(Color3.fromRGB(255, 150, 186), Color3.fromRGB(255, 238, 244)),
+          petalTemplate(Color3.fromRGB(255, 190, 210), Color3.fromRGB(255, 248, 250))
+        }
+        count = 80
+      end
+      local C = Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position or Vector3.zero
+      for i = 1, count do
+        local e = {part = mkPart(folder), p = spawnBox(C), ph = rnd(0, 6.28), spin = rnd(-1.4, 1.4), fl = rnd(0.8, 2.2), sway = rnd(0.5, 1.6)}
+        if kind == "Snowflakes" then
+          local big = i <= 48
+          e.sz = big and rnd(0.4, 1.0) or rnd(0.12, 0.3)
+          e.v = Vector3.new(rnd(-0.4, 0.4), -rnd(1.4, 3.2), rnd(-0.4, 0.4))
+          e.gui, e.root = mkBillboard(e.part, big and tpls[1] or tpls[2], e.sz, e.sz, 140)
+          e.flip = big
+        elseif kind == "Rain" then
+          e.sz = rnd(0.7, 1.5)
+          e.v = Vector3.new(rnd(5, 7), -rnd(48, 66), rnd(1, 3))
+          e.gui, e.root = mkBillboard(e.part, tpls[1], 0.05, e.sz, 120)
+          e.flip = false
+        else
+          e.sz = rnd(0.45, 1.0)
+          e.v = Vector3.new(rnd(-0.8, 0.8), -rnd(1.6, 3.4), rnd(-0.8, 0.8))
+          e.gui, e.root = mkBillboard(e.part, tpls[math.random(1, 4)], e.sz, e.sz, 140)
+          e.flip = true
+        end
+        e.part.Position = e.p
+        list[i] = e
+      end
+      for _, t in ipairs(tpls) do t:Destroy() end
+      return {
+        update = function(dt, t, C)
+          for _, e in ipairs(list) do
+            local v = e.v
+            local p = e.p + v * dt
+            if kind ~= "Rain" then
+              local s = math.sin(t * e.sway + e.ph)
+              p += Vector3.new(s * (kind == "Blossom" and 2.2 or 0.9) * dt, 0, math.cos(t * e.sway * 0.8 + e.ph) * 0.9 * dt)
+              if e.flip then
+                e.root.Rotation = (e.root.Rotation + e.spin * 38 * dt) % 360
+                e.root.Size = UDim2.fromScale(math.max(0.22, math.abs(math.cos(t * e.fl + e.ph))), 1)
+              end
+            end
+            p = wrapBox(p, C)
+            e.p = p
+            e.part.Position = p
+          end
+        end,
+        destroy = function() end
+      }
+    end
+    local function buildAurora(folder)
+      local anchor = mkPart(folder)
+      local N = 46
+      local beams = {}
+      for i = 1, N do
+        local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+        a0.Parent, a1.Parent = anchor, anchor
+        local b = Instance.new("Beam")
+        b.Attachment0, b.Attachment1 = a0, a1
+        b.FaceCamera = true
+        b.LightEmission = 1
+        b.LightInfluence = 0
+        b.Segments = 1
+        b.Width0, b.Width1 = 62, 62
+        b.Parent = anchor
+        beams[i] = {b = b, a0 = a0, a1 = a1, ph = rnd(0, 6.28), az = (i / N - 0.5) * math.rad(290)}
+      end
+      local stars = {}
+      for i = 1, 110 do
+        local s = Instance.new("Part")
+        s.Anchored, s.CanCollide, s.CanQuery, s.CanTouch, s.CastShadow = true, false, false, false, false
+        s.Shape = Enum.PartType.Ball
+        s.Material = Enum.Material.Neon
+        s.Color = Color3.fromRGB(235, 245, 255)
+        local z = rnd(1.2, 3.2)
+        s.Size = Vector3.new(z, z, z)
+        s.Parent = folder
+        local u, w = rnd(-1, 1), rnd(0, 6.28)
+        local r = math.sqrt(1 - u * u)
+        local dir = Vector3.new(r * math.cos(w), math.abs(u) * 0.8 + 0.15, r * math.sin(w)).Unit
+        stars[i] = {p = s, dir = dir, ph = rnd(0, 6.28), sp = rnd(0.8, 2.4)}
+      end
+      local green, teal, violet, pink = Color3.fromRGB(90, 255, 160), Color3.fromRGB(60, 215, 235), Color3.fromRGB(160, 110, 255), Color3.fromRGB(255, 120, 210)
+      return {
+        update = function(dt, t, C)
+          anchor.Position = C
+          for _, s in ipairs(stars) do
+            s.p.Position = C + s.dir * 760
+            s.p.Transparency = 0.15 + 0.7 * math.abs(math.sin(t * s.sp + s.ph))
+          end
+          for i, o in ipairs(beams) do
+            local az = o.az + math.sin(t * 0.07 + o.ph) * 0.04
+            local R = 430 + math.sin(t * 0.3 + o.ph) * 30
+            local sway = math.sin(t * 0.45 + i * 0.5) * 38 + math.sin(t * 0.18 + i * 0.21) * 26
+            local base = Vector3.new(math.sin(az) * R, 0, -math.cos(az) * R)
+            local side = Vector3.new(math.cos(az), 0, math.sin(az))
+            local pos = C + base + side * sway
+            local lo = 150 + math.sin(t * 0.33 + i * 0.4) * 30
+            local hi = lo + 170 + math.sin(t * 0.27 + i * 0.6) * 55
+            o.a0.WorldPosition = pos + Vector3.new(0, lo, 0)
+            o.a1.WorldPosition = pos + Vector3.new(0, hi, 0) + side * (sway * 0.6)
+            local m = 0.5 + 0.5 * math.sin(t * 0.4 + i * 0.38)
+            local env = 0.5 + 0.5 * math.sin(i / N * math.pi)
+            local a = 0.5 + 0.35 * (1 - m * env)
+            o.b.Transparency = NumberSequence.new({
+              NumberSequenceKeypoint.new(0, 1),
+              NumberSequenceKeypoint.new(0.12, a + 0.1),
+              NumberSequenceKeypoint.new(0.45, a),
+              NumberSequenceKeypoint.new(0.8, math.min(a + 0.25, 0.97)),
+              NumberSequenceKeypoint.new(1, 1)
+            })
+            local s2 = 0.5 + 0.5 * math.sin(t * 0.2 + i * 0.3)
+            o.b.Color = ColorSequence.new({
+              ColorSequenceKeypoint.new(0, green:Lerp(teal, s2 * 0.5)),
+              ColorSequenceKeypoint.new(0.45, teal:Lerp(green, 0.3 - s2 * 0.3)),
+              ColorSequenceKeypoint.new(0.8, violet:Lerp(teal, 0.2)),
+              ColorSequenceKeypoint.new(1, pink)
+            })
+          end
+        end,
+        destroy = function() end
+      }
+    end
+    function M.new(link)
+      link:Toggle("enabled", "Enable", false)
+      link:Dropdown("effect", "Effect", EFFECTS, "Snowflakes")
+      local conns, folder, fx, curKind = {}, nil, nil, nil
+      local function clear()
+        if fx then pcall(fx.destroy) fx = nil end
+        if folder then pcall(function() folder:Destroy() end) folder = nil end
+        curKind = nil
+      end
+      local t = 0
+      conns[1] = RunService.RenderStepped:Connect(function(dt)
+        local cam = Workspace.CurrentCamera
+        if link:Peek("enabled") ~= true or not cam then
+          if folder then clear() end
+          return
+        end
+        local kind = link:Peek("effect") or "Snowflakes"
+        if kind ~= curKind or not folder or folder.Parent ~= cam then
+          clear()
+          folder = Instance.new("Folder")
+          folder.Name = "xocoFx"
+          folder.Parent = cam
+          curKind = kind
+          local ok, res = pcall(function()
+            if kind == "Aurora" then return buildAurora(folder) end
+            return buildFalling(folder, kind)
+          end)
+          fx = ok and res or nil
+        end
+        t += dt
+        if fx then pcall(fx.update, math.min(dt, 0.1), t, cam.CFrame.Position) end
+      end)
+      return {
+        Destroy = function()
+          for _, c in ipairs(conns) do c:Disconnect() end
+          clear()
+        end
+      }
+    end
+    return M
+  end
+  function a.zFx()
+    local aa = a.cache.zFx
+    if not aa then
+      aa = {c = __modImpl()}
+      a.cache.zFx = aa
+    end
+    return aa.c
+  end
+end
+do
+  local function __modImpl()
     local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar, as, at, au, av, aw, ax, ay, az, aA, aB, aC, aD, aE, aF, aG, aH, aI, aJ, aK, aL, aM, aN, aO, aP, aQ, aR, aS, aT, aU, aV, aW, aX, aY, aZ, a_, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, b, ba, bb, bc, bd, be, bf, bg, bh, bi, bj, bk, bl, bm, bn, bo = a.dr(), a.a(), a.dp(), a.cY(), a.dT(), a.dV(), a.d9(), a.eb(), a.ec(), a.dS(), a.ei(), a.ej(), a.bZ(), a.el(), a.em(), a.en(), a.eo(), a.ep(), a.es(), a.eu(), a.ew(), a.eB(), a.eE(), a.eG(), a.eI(), a.eK(), a.eM(), a.eO(), a.eP(), a.eQ(), a.eS(), a.eU(), a.eW(), a.eY(), a.e_(), a.e0(), a.e1(), a.e2(), a.e6(), a.e7(), a.e8(), a.e9(), a.fb(), a.fc(), a.fd(), a.fe(), a.ff(), a.fh(), a.fj(), a.fk(), a.fl(), a.fm(), a.fn(), a.fo(), a.fp(), a.fq(), a.fr(), a.ft(), a.fu(), a.fv(), a.fw(), a.fx(), a.fy(), a.fA(), a.fQ(), a.fR(), a.fT(), a.fU(), a.fV(), a.fW(), a.fY(), a.fZ(), a.f0(), a.f1(), a.f4(), a.ga(), a.e3(), a.c6(), a.g()
     local bp = bo.peek
     return function()
@@ -70870,6 +71210,9 @@ do
       aa.Mount(aB, bK)
       aa.Mount(aE, bK)
       aa.Mount(aD, bK)
+      local fxT = aa.Subtab(bH, "Effects", "globe")
+      local fxS = aa.Section(fxT, "EFFECTS", 1, "weatherFx")
+      aa.Mount(a.zFx(), fxS)
       local d = aa.Subtab(bH, "World", "globe")
       local e = aa.Section(d, "AMBIENCE", 1, "worldModulations")
       am.mapSource = al
