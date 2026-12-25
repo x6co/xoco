@@ -29,7 +29,7 @@ local E = {
 	weapon = false, weapon_color = C3(255, 200, 120), weapon_pos = "Bottom",
 	flags = false, flags_list = { "Deflecting", "Invulnerable", "Reloading" }, flags_pos = "Right", flags_size = 12, flags_color = C3(255, 255, 255),
 	tracer = false, tracer_color = C3(255, 255, 255), tracer_transparency = 0, tracer_outline_color = C3(0, 0, 0), tracer_origin = "Bottom", tracer_thickness = 1, tracer_outline = true, tracer_outline_thickness = 1,
-	skeleton = false, skeleton_color = C3(255, 255, 255), skeleton_transparency = 0, skeleton_outline_color = C3(0, 0, 0), skeleton_thickness = 1, skeleton_outline = false, skeleton_outline_thickness = 1,
+	skeleton = false, skeleton_color = C3(255, 255, 255), skeleton_color_b = C3(255, 255, 255), skeleton_color_c = C3(255, 255, 255), skeleton_transparency = 0, skeleton_outline_color = C3(0, 0, 0), skeleton_thickness = 1, skeleton_outline = false, skeleton_outline_thickness = 1,
 	font_type = "lowercase", box_dynamic = true, box_accessories = false, box_rotation = 90, box_glow_rotation = 90, box_fill_rotation = 90, box_animation = "None", box_animation_speed = 1,
 	name_transparency = 0, distance_transparency = 0, health_text_transparency = 0, weapon_transparency = 0, flags_transparency = 0, health_bar_animation = false,
 	vis_check = false, visible_color = C3(0, 255, 120), occluded_color = C3(255, 60, 60),
@@ -192,6 +192,8 @@ local function newSet(parentGui)
 	local function Tx(parent, text)
 		local t = O("TextLabel", { Parent = parent, FontFace = font, TextSize = fs, LayoutOrder = 2, TextColor3 = WHITE, Text = text or "", AnchorPoint = Vector2.new(0, 1), BorderSizePixel = 0, Visible = false, BackgroundTransparency = 1, ZIndex = 5, AutomaticSize = Enum.AutomaticSize.Y, Size = U2(1, 0, 0, 0) })
 		O("UIStroke", { Parent = t, Color = BLACK, LineJoinMode = Enum.LineJoinMode.Miter })
+		t:SetAttribute("g", true)
+		O("UIGradient", { Parent = t, Name = "G", Rotation = 0 })
 		return t
 	end
 	d.HealthText = Tx(d.LeftTextHolder)
@@ -212,6 +214,12 @@ local function ensureSkel(d)
 		d.skel_o[i], d.skel[i] = o, f
 		d.all[#d.all + 1] = o d.all[#d.all + 1] = f
 	end
+end
+local function tri(a, b, c, t)
+	if not a then return b or c end
+	b = b or a c = c or b
+	if t < 0.5 then return a:Lerp(b, t * 2) end
+	return b:Lerp(c, (t - 0.5) * 2)
 end
 local function setLine(f, a, b, th, color, transp)
 	local len = (b - a).Magnitude
@@ -312,7 +320,7 @@ local function renderSet(d, c, now)
 		if E.box_glow then
 			d.BoxGlow.ImageTransparency = 0
 			d.BoxGlowGradient.Rotation = (E.box_glow_rotation or 90) + spin
-			d.BoxGlowGradient.Color = CS({ CK(0, E.box_glow_color_a), CK(1, E.box_glow_color_b) })
+			d.BoxGlowGradient.Color = CS({ CK(0, E.box_glow_color_a), CK(0.5, E.box_glow_color_b), CK(1, E.box_glow_color_c or E.box_glow_color_b) })
 			d.BoxGlowGradient.Transparency = NS({ NK(0, E.box_glow_transparency_a), NK(1, E.box_glow_transparency_b) })
 		else
 			d.BoxGlow.ImageTransparency = 1
@@ -322,7 +330,7 @@ local function renderSet(d, c, now)
 			for i = 1, 8 do d.lines[i].Visible = false end
 			d.BoxOutlineHolder.Visible = true d.BoxOutlineHolder.Size = UO(BW, BH)
 			d.BoxInlineHolder.Visible = true d.BoxInlineHolder.Size = UO(BW + 2, BH + 2)
-			d.BoxInlineGradient.Color = CS({ CK(0, boxA), CK(1, boxB) })
+			d.BoxInlineGradient.Color = CS({ CK(0, boxA), CK(0.5, E.box_color_b), CK(1, E.box_color_c or boxB) })
 			d.BoxInlineGradient.Transparency = NS({ NK(0, E.box_transparency_a), NK(1, E.box_transparency_b) })
 			d.BoxInlineGradient.Rotation = (E.box_rotation or 90) + spin
 			d.BoxOutlineGradient.Transparency = NS({ NK(0, E.box_transparency_a), NK(1, E.box_transparency_b) })
@@ -343,7 +351,7 @@ local function renderSet(d, c, now)
 		d.BoxFill.Visible = E.box_fill
 		d.BoxFill.Size = E.box_type == "Corners" and UO(BW + 2, BH + 2) or UO(BW, BH)
 		d.BoxFillGradient.Rotation = (E.box_fill_rotation or 90) + spin
-		d.BoxFillGradient.Color = CS({ CK(0, E.box_fill_color_a), CK(1, E.box_fill_color_b) })
+		d.BoxFillGradient.Color = CS({ CK(0, E.box_fill_color_a), CK(0.5, E.box_fill_color_b), CK(1, E.box_fill_color_c or E.box_fill_color_b) })
 		d.BoxFillGradient.Transparency = NS({ NK(0, E.box_fill_transparency_a), NK(1, E.box_fill_transparency_b) })
 	else
 		d.BoxGlow.ImageTransparency = 1
@@ -367,12 +375,13 @@ local function renderSet(d, c, now)
 		d.HealthOutline.Size = outl[barPos]
 		d.HealthGradient.Rotation = grad[barPos][1]
 		d.HealthGradient.Offset = grad[barPos][2]
-		d.HealthGradient.Color = CS({ CK(0, E.health_color_a), CK(0, E.health_color_b), CK(1, E.health_color_c) })
+		d.HealthGradient.Color = CS({ CK(0, E.health_color_a), CK(0.5, E.health_color_b), CK(1, E.health_color_c) })
 	end
 	local ht = d.HealthText
 	if E.health_text then
 		ht.Text = tostring(math.floor(hp))
-		ht.TextColor3 = E.health_text_color
+		ht.TextColor3 = WHITE
+		do local g = ht:FindFirstChild("G") if g then g.Color = CS({ CK(0, E.health_text_color), CK(0.5, E.health_text_color_b or E.health_text_color), CK(1, E.health_text_color_c or E.health_text_color) }) end end
 		ht.TextTransparency = E.health_text_transparency ht.UIStroke.Transparency = E.health_text_transparency
 		if E.health_text_follow and E.health_bar then
 			ht.Visible = true
@@ -409,7 +418,8 @@ local function renderSet(d, c, now)
 		tn.Text = lower(E.name_type == "Username" and c.userName or c.name)
 		tn.TextXAlignment = TEXT_ALIGN[E.name_pos]
 		tn.Parent = d[E.name_pos .. "TextHolder"]
-		tn.TextColor3 = E.vis_check and boxA or E.name_color
+		tn.TextColor3 = WHITE
+		do local g = tn:FindFirstChild("G") if g then local ca = E.vis_check and boxA or E.name_color g.Color = CS({ CK(0, ca), CK(0.5, E.name_color_b or ca), CK(1, E.name_color_c or ca) }) end end
 		tn.TextTransparency = E.name_transparency tn.UIStroke.Transparency = E.name_transparency
 	else d.TargetName.Visible = false end
 	if E.distance then
@@ -497,7 +507,8 @@ local function drawInfo(d, I, now)
 						show = true
 						local f, tt = Vector2.new(pa.X, pa.Y), Vector2.new(pb.X, pb.Y)
 						if E.skeleton_outline then setLine(so, f, tt, E.skeleton_thickness + E.skeleton_outline_thickness * 2, E.skeleton_outline_color) else so.Visible = false end
-						setLine(sl, f, tt, E.skeleton_thickness, E.skeleton_color, E.skeleton_transparency)
+						local ty = math.clamp(((f.Y + tt.Y) / 2 - minY) / math.max(BH, 1), 0, 1)
+						setLine(sl, f, tt, E.skeleton_thickness, tri(E.skeleton_color, E.skeleton_color_b, E.skeleton_color_c, ty), E.skeleton_transparency)
 					end
 				end
 			end
@@ -525,41 +536,51 @@ function sync(s, peek)
 		local cb, tb = snap(b.colorB)
 		E.box_color_a = ca or E.box_color_a
 		E.box_color_b = cb or E.box_color_b
+		E.box_color_c = snap(b.colorC) or E.box_color_b
 		E.box_transparency_a, E.box_transparency_b = ta or 0, tb or 0
 		E.box_fill = peekv(b.fill, peek) == true
 		local fa, fta = snap(b.fillColor)
 		local fb, ftb = snap(b.fillColorB)
 		E.box_fill_color_a = fa or E.box_fill_color_a
 		E.box_fill_color_b = fb or E.box_fill_color_b
+		E.box_fill_color_c = snap(b.fillColorC) or E.box_fill_color_b
 		E.box_fill_transparency_a, E.box_fill_transparency_b = fta or 0.85, ftb or 0.85
 		E.box_glow = peekv(b.glow, peek) == true
 		local ga, gta = snap(b.glowColor)
 		local gb, gtb = snap(b.glowColorB)
 		E.box_glow_color_a = ga or E.box_glow_color_a
 		E.box_glow_color_b = gb or E.box_glow_color_b
+		E.box_glow_color_c = snap(b.glowColorC) or E.box_glow_color_b
 		E.box_glow_transparency_a, E.box_glow_transparency_b = gta or 0.35, gtb or 0.35
 	end
 	if hb then
 		E.health_bar = peekv(hb.enabled, peek) == true
 		local ha = snap(hb.color)
-		local hc = snap(hb.colorB)
+		local hm, hc = snap(hb.colorB), snap(hb.colorC)
 		if ha then E.health_color_a = ha end
-		if hc then E.health_color_c = hc E.health_color_b = ha and ha:Lerp(hc, 0.5) or E.health_color_b end
+		if hm then E.health_color_b = hm end
+		if hc then E.health_color_c = hc end
 	end
 	if nm then
 		E.name = peekv(nm.enabled, peek) == true
 		local c = snap(nm.color)
 		if c then E.name_color = c end
+		E.name_color_b = snap(nm.colorB) or E.name_color
+		E.name_color_c = snap(nm.colorC) or E.name_color_b
 	end
 	if ht then
 		E.health_text = peekv(ht.enabled, peek) == true
 		local c = snap(ht.color)
 		if c then E.health_text_color = c end
+		E.health_text_color_b = snap(ht.colorB) or E.health_text_color
+		E.health_text_color_c = snap(ht.colorC) or E.health_text_color_b
 	end
 	if sk then
 		E.skeleton = peekv(sk.enabled, peek) == true
 		local c, t = snap(sk.color)
 		if c then E.skeleton_color = c E.skeleton_transparency = t or 0 end
+		E.skeleton_color_b = snap(sk.colorB) or E.skeleton_color
+		E.skeleton_color_c = snap(sk.colorC) or E.skeleton_color_b
 		E.skeleton_outline = true
 		local oc, ot = snap(sk.outlineColor)
 		if oc then E.skeleton_outline_color = oc end
@@ -16824,7 +16845,7 @@ do
                   t = okl and type(t) == "string" and string.lower(t) or ""
                   if c._inline and c._elements then
                     walk(pk(c._elements))
-                  elseif string.find(t, "outline", 1, true) or string.find(t, "length", 1, true) then
+                  elseif c._min ~= nil and c._max ~= nil or string.find(t, "outline", 1, true) or string.find(t, "length", 1, true) or string.find(t, "background", 1, true) then
                     c._forceHidden = true
                     if c.SetVisible then pcall(c.SetVisible, c, false) end
                   elseif c.GetColor then
@@ -16835,69 +16856,62 @@ do
                 end
               end
               if r and r._elements then
-                if not e._gated and q._state then
-                  e._gated = true
-                  local function gate(v)
-                    for _, c in pairs(pk(r._elements)) do
-                      if c.SetVisible and not c._forceHidden and not c._inline then pcall(c.SetVisible, c, v == true) end
-                    end
-                  end
-                  a.g().subscribe(q._state, gate)
-                  gate(pk(q._state))
-                end
                 walk(pk(r._elements))
               end
               if q.SetVisible then pcall(q.SetVisible, q, true) end
-              pcall(q._text, "")
               for _, c in ipairs(colors) do pcall(c._text, "") end
-              items[#items + 1] = {
+              local rowBind, rowSet = a.f().createBinding(true)
+              local rowItem = {
+                _gateSet = function(v) rowSet(v) end,
                 Render = function(_, idx, o)
-                  local kids = {
+                  local right = {
                     Layout = ah("UIListLayout", {
                       FillDirection = Enum.FillDirection.Horizontal,
                       SortOrder = Enum.SortOrder.LayoutOrder,
-                      Padding = UDim.new(0, 6),
+                      Padding = UDim.new(0, 4),
                       VerticalAlignment = Enum.VerticalAlignment.Center
                     }),
-                    T = ah("Frame", {
-                      BackgroundTransparency = 1,
-                      BorderSizePixel = 0,
-                      Size = UDim2.fromOffset(52, 0),
-                      AutomaticSize = Enum.AutomaticSize.Y,
-                      LayoutOrder = 1
-                    }, {Row = q:Render(1, o)})
+                    Pad = ah("UIPadding", {PaddingRight = UDim.new(0, 2)})
                   }
                   for k, c in ipairs(colors) do
-                    kids["C" .. k] = ah("Frame", {
+                    right["C" .. k] = ah("Frame", {
                       BackgroundTransparency = 1,
                       BorderSizePixel = 0,
-                      Size = UDim2.fromOffset(40, 0),
+                      Size = UDim2.fromOffset(34, 0),
                       AutomaticSize = Enum.AutomaticSize.Y,
-                      LayoutOrder = 1 + k
+                      LayoutOrder = k
                     }, {Row = c:Render(1, o)})
                   end
-                  kids.Name = ah("TextLabel", {
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    Size = UDim2.new(1, -(52 + 46 * #colors + 12), 0, 22),
-                    Font = Enum.Font.GothamMedium,
-                    Text = lbl,
-                    TextSize = 15,
-                    TextColor3 = Color3.fromRGB(225, 232, 245),
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    LayoutOrder = 99
-                  })
                   return ah("Frame", {
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     Size = UDim2.new(1, 0, 0, 0),
                     AutomaticSize = Enum.AutomaticSize.Y,
-                    LayoutOrder = idx
-                  }, kids)
+                    LayoutOrder = idx,
+                    Visible = rowBind
+                  }, {
+                    T = ah("Frame", {
+                      BackgroundTransparency = 1,
+                      BorderSizePixel = 0,
+                      Size = UDim2.new(1, 0, 0, 0),
+                      AutomaticSize = Enum.AutomaticSize.Y
+                    }, {Row = q:Render(1, o)}),
+                    R = ah("Frame", {
+                      BackgroundTransparency = 1,
+                      BorderSizePixel = 0,
+                      AnchorPoint = Vector2.new(1, 0.5),
+                      Position = UDim2.new(1, 0, 0.5, 0),
+                      Size = UDim2.fromOffset(0, 0),
+                      ZIndex = 5,
+                      AutomaticSize = Enum.AutomaticSize.XY
+                    }, right)
+                  })
                 end
               }
+              items[#items + 1] = rowItem
               for _, c in ipairs(others) do
                 c._sameLine = nil
+                c._parentEl = q
                 items[#items + 1] = c
               end
             end
@@ -16914,7 +16928,7 @@ do
             if okx and type(exs) == "table" then
               for _, ex in pairs(exs) do
                 if ex._inline and not ex._sidePaneComponent and ex._elements then
-                  for _, child in pairs(pk(ex._elements)) do collect(child, depth + 1) end
+                  for _, child in pairs(pk(ex._elements)) do child._parentEl = el collect(child, depth + 1) end
                 end
               end
             end
@@ -16930,6 +16944,38 @@ do
           if #front > 0 then
             for _, it in ipairs(rest) do front[#front + 1] = it end
             items = front
+          end
+        end
+        do
+          local gate, gi
+          for k, it in ipairs(items) do
+            if k > 4 then break end
+            if it._state and not it._forceHidden and not it.GetColor and it._min == nil then
+              local okt, tx = pcall(pk, it._text)
+              if okt and type(tx) == "string" and string.lower(string.sub(tx, 1, 6)) == "enable" then gate, gi = it, k break end
+            end
+          end
+          if gate then
+            local function on(x)
+              local ok, v = pcall(pk, x._state)
+              return ok and v == true
+            end
+            local function apply(c)
+              if c._forceHidden then return end
+              local pr = c._parentEl
+              local v = on(gate) and (pr == nil or on(pr))
+              if c._gateSet then c._gateSet(v) elseif c.SetVisible then pcall(c.SetVisible, c, v) end
+            end
+            for k, it in ipairs(items) do
+              if k > gi and it ~= gate then
+                apply(it)
+                if not it._gatedM then
+                  it._gatedM = true
+                  a.g().subscribe(gate._state, function() apply(it) end)
+                  if it._parentEl and it._parentEl._state then a.g().subscribe(it._parentEl._state, function() apply(it) end) end
+                end
+              end
+            end
           end
         end
         local idx, i = 0, 1
@@ -38843,7 +38889,8 @@ do
       aL:Submenu("opts", "Box Settings")
       local aM = aL:OnKey("opts")
       aM:Colorpicker("color", "Color A", aF, 0):SetTip({title = "Color A", body = "Gradient start color of the box."})
-      aM:Colorpicker("colorB", "Color B", Color3.fromRGB(0, 0, 0), 0):SetTip({title = "Color B", body = "Gradient end color of the box."})
+      aM:Colorpicker("colorB", "Color B", Color3.fromRGB(0, 0, 0), 0):SetTip({title = "Color B", body = "Gradient middle color of the box."})
+      aM:Colorpicker("colorC", "Color C", Color3.fromRGB(0, 0, 0), 0):SetTip({title = "Color C", body = "Gradient end color of the box."})
       af.Register({id = "box", label = "Box", default = aF, transparency = 0})
       aM:Dropdown("mode", "Mode", ar, "Normal"):SetTip({title = "Mode", body = "Full box or only the corners."})
       aM:Toggle("outline", "Outline", true):SetTip({title = "Outline", body = "Draws a separate outline around the box edges."})
@@ -38854,6 +38901,7 @@ do
       local aO = aM:OnKey("fill")
       aO:Colorpicker("fillColor", "Fill Color A", aH, 0.5)
       aO:Colorpicker("fillColorB", "Fill Color B", Color3.fromRGB(60, 60, 120), 0.5)
+      aO:Colorpicker("fillColorC", "Fill Color C", Color3.fromRGB(60, 60, 120), 0.5)
       if aq then
         aM:Submenu("corner", "Corner Settings")
         local aP = aM:OnKey("corner")
@@ -38866,6 +38914,7 @@ do
       local aGl = aM:OnKey("glow")
       aGl:Colorpicker("glowColor", "Glow Color A", Color3.fromRGB(110, 190, 255), 0.35)
       aGl:Colorpicker("glowColorB", "Glow Color B", Color3.fromRGB(100, 100, 200), 0.35)
+      aGl:Colorpicker("glowColorC", "Glow Color C", Color3.fromRGB(100, 100, 200), 0.35)
       local aP, aQ, aR, aS, aT = aK:Get("box.opts.mode"), aK:Get("box.opts.color"), aK:Get("box.opts.outline"), aK:Get("box.opts.outline.outlineColor"), aq and aK:Get("box.opts.corner.length") or {_state = aa.atom(25)}
       local function buildOpts()
         return {
@@ -39563,7 +39612,8 @@ do
       au:Toggle("healthbar", "Health Bar", false):SetTip({title = "Health Bar", body = "Vertical bar beside the box showing remaining health."})
       local av = au:OnKey("healthbar")
       av:Colorpicker("color", "High Health", aq, 0):SetTip({title = "High Health", body = "Health bar color at full health."})
-      av:Colorpicker("colorB", "Low Health", Color3.fromRGB(255, 40, 40), 0):SetTip({title = "Low Health", body = "Health bar color at low health."})
+      av:Colorpicker("colorB", "Mid Health", Color3.fromRGB(255, 220, 0), 0)
+      av:Colorpicker("colorC", "Low Health", Color3.fromRGB(255, 40, 40), 0):SetTip({title = "Low Health", body = "Health bar color at low health."})
       af.Register({id = "healthbar", label = "Health Bar", default = aq, transparency = 0})
       av:Submenu("opts", "Health Bar Options")
       local aw = av:OnKey("opts")
@@ -40497,6 +40547,8 @@ do
     local function setup(ao)
       local ap, aq = ao:Toggle("skeleton", "Skeleton", false):SetTip({title = "Skeleton", body = "Draws bones between character limbs on screen."}), ao:OnKey("skeleton")
       aq:Colorpicker("color", "Color", ak, 0)
+      aq:Colorpicker("colorB", "Color", ak, 0)
+      aq:Colorpicker("colorC", "Color", ak, 0)
       ae.Register({id = "skeleton", label = "Skeleton", default = ak, transparency = 0})
       aq:Submenu("opts", "Skeleton Options")
       local ar = aq:OnKey("opts")
@@ -40687,6 +40739,8 @@ do
       ap:Toggle("name", "Name", false):SetTip({title = "Name", body = "Player display name above the ESP box."})
       local aq = ap:OnKey("name")
       aq:Colorpicker("color", "Color", al, 0)
+      aq:Colorpicker("colorB", "Color", al, 0)
+      aq:Colorpicker("colorC", "Color", al, 0)
       af.Register({id = "name", label = "Name", default = al, transparency = 0})
       aq:Submenu("opts", "Options")
       local ar = aq:OnKey("opts")
@@ -40729,7 +40783,7 @@ do
         TextColor3 = an,
         TextTransparency = aj(ay, aw._current),
         AutomaticSize = Enum.AutomaticSize.XY,
-        TextSize = av,
+        TextSize = math.max(av, 14),
         FontFace = ac.Get("font", "pixel"),
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Bottom
@@ -40774,6 +40828,8 @@ do
       })
       local az = ay:OnKey("healthText")
       az:Colorpicker("color", "Color", aq, 0)
+      az:Colorpicker("colorB", "Color", aq, 0)
+      az:Colorpicker("colorC", "Color", aq, 0)
       ag.Register({id = "healthText", label = "Health Text", default = aq, transparency = 0})
       az:Submenu("opts", "Options")
       local aA = az:OnKey("opts")
@@ -40873,7 +40929,7 @@ do
         TextColor3 = as,
         TextTransparency = am(aH, aF._current),
         AutomaticSize = Enum.AutomaticSize.XY,
-        TextSize = 8,
+        TextSize = 14,
         FontFace = ad.Get("font", "pixel2"),
         TextXAlignment = Enum.TextXAlignment.Right,
         TextYAlignment = aE and Enum.TextYAlignment.Bottom or Enum.TextYAlignment.Top
@@ -42829,7 +42885,7 @@ do
           Text = aD.labelBinding or aD.label,
           TextColor3 = aK._currentColor,
           TextTransparency = aH,
-          TextSize = 8,
+          TextSize = 14,
           FontFace = aD.font,
           AutomaticSize = Enum.AutomaticSize.X,
           Size = UDim2.new(0, 0, 1, 0),
@@ -43045,7 +43101,7 @@ do
         TextColor3 = an,
         TextTransparency = aj(ay, aw._current),
         AutomaticSize = Enum.AutomaticSize.XY,
-        TextSize = 8,
+        TextSize = 14,
         FontFace = ac.Get("font", "pixel2"),
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Top
@@ -47484,9 +47540,8 @@ do
         ac.RegisterWeapon(aK:lower(), aK, aL.class:lower())
       end
     end
-    local aH = {
-      new = function(aI, aJ)
-        local aK = {
+    local function makeGame()
+      return {
           getLocalAlive = function()
             return au(ae.alive)
           end,
@@ -47527,6 +47582,7 @@ do
           setBulletRedirectionActive = ap.setActive,
           setBulletRedirectionTarget = ap.setTarget,
           setBulletRedirectionChance = ap.setChance,
+          setManipulationActive = ap.setManipulationActive,
           setupScopes = setupScopes,
           subscribeWeaponChange = function(aK)
             aK(au(ae.currentEquipped))
@@ -47579,6 +47635,11 @@ do
             end
           }
         }
+    end
+    local aH = {
+      game = makeGame,
+      new = function(aI, aJ)
+        local aK = makeGame()
         local aL = an.new(aI, {
           targettingLink = aJ.targettingLink,
           aimLink = aJ.aimLink,
@@ -56337,7 +56398,7 @@ do
     function aT.new(aU)
       local aV = (ag.new())
       setmetatable(aV, aT)
-      aU:Toggle("enabled", "Enable Ragebot", false):SetTip({
+      getgenv().__xoco_rageToggle = aU:Toggle("enabled", "Enable Ragebot", false):SetTip({
         title = "Enable Ragebot",
         body = "Auto-fires at the closest enemy that is visible or reachable with shot manipulation."
       })
@@ -70050,6 +70111,24 @@ do
           end
         end
       end
+      task.spawn(function()
+        local t
+        for _ = 1, 100 do
+          t = getgenv().__xoco_rageToggle
+          if t then break end
+          task.wait(0.1)
+        end
+        if not t then return end
+        local function ap()
+          local ok, v = pcall(a.g().peek, t._state)
+          v = ok and v == true
+          for _, el in pairs(link._elements) do
+            if el.SetVisible and not el._forceHidden then pcall(el.SetVisible, el, v) end
+          end
+        end
+        a.g().subscribe(t._state, ap)
+        ap()
+      end)
       return {Destroy = function() end}
     end
     return M
@@ -70059,6 +70138,434 @@ do
     if not aa then
       aa = {c = __modImpl()}
       a.cache.zRage = aa
+    end
+    return aa.c
+  end
+end
+do
+  local function __modImpl()
+    local Players, RunService, Workspace, Lighting, UIS = __S.Players, __S.RunService, __S.Workspace, __S.Lighting, __S.UserInputService
+    local LP = Players.LocalPlayer
+    local peek = a.g().peek
+    local M = {}
+    local EASING = {
+      Linear = function(t) return t end,
+      ["Sine In"] = function(t) return 1 - math.cos(t * math.pi / 2) end,
+      ["Sine Out"] = function(t) return math.sin(t * math.pi / 2) end,
+      ["Sine InOut"] = function(t) return -(math.cos(math.pi * t) - 1) / 2 end,
+      ["Quad In"] = function(t) return t * t end,
+      ["Quad Out"] = function(t) return 1 - (1 - t) * (1 - t) end,
+      ["Quad InOut"] = function(t) return t < 0.5 and 2 * t * t or 1 - (-2 * t + 2) ^ 2 / 2 end,
+      ["Cubic In"] = function(t) return t ^ 3 end,
+      ["Cubic Out"] = function(t) return 1 - (1 - t) ^ 3 end,
+      ["Cubic InOut"] = function(t) return t < 0.5 and 4 * t ^ 3 or 1 - (-2 * t + 2) ^ 3 / 2 end,
+      ["Expo Out"] = function(t) return t >= 1 and 1 or 1 - 2 ^ (-10 * t) end,
+      ["Back Out"] = function(t) local c = 1.70158 return 1 + (c + 1) * (t - 1) ^ 3 + c * (t - 1) ^ 2 end,
+      ["Elastic Out"] = function(t)
+        if t <= 0 then return 0 elseif t >= 1 then return 1 end
+        return 2 ^ (-10 * t) * math.sin((t * 10 - 0.75) * (2 * math.pi) / 3) + 1
+      end
+    }
+    local EASING_LIST = {"Linear", "Sine In", "Sine Out", "Sine InOut", "Quad In", "Quad Out", "Quad InOut", "Cubic In", "Cubic Out", "Cubic InOut", "Expo Out", "Back Out", "Elastic Out"}
+    local PARTS = {"Head", "HumanoidRootPart", "UpperTorso", "LowerTorso", "LeftFoot", "LeftLowerLeg", "LeftUpperLeg", "RightFoot", "RightLowerLeg", "RightUpperLeg", "LeftHand", "LeftLowerArm", "LeftUpperArm", "RightHand", "RightLowerArm", "RightUpperArm"}
+    local HITBOX_NAMES = {HitboxBody = true, HitboxHead = true, PhysicalHitboxHead = true, HitboxBodySmall = true, HitboxHeadSmall = true, FakeMass = true}
+    local function colorOf(v)
+      if typeof(v) == "ColorSequence" then return v.Keypoints[1].Value end
+      if typeof(v) == "Color3" then return v end
+      return Color3.new(1, 1, 1)
+    end
+    local function setHas(v, name)
+      if type(v) ~= "table" then return false end
+      if v[name] == true then return true end
+      for _, x in pairs(v) do if x == name then return true end end
+      return false
+    end
+    local function colorTriple(link, k1, k2, k3, t, d)
+      link:Colorpicker(k1, "Start", d, t)
+      link:Colorpicker(k2, "Middle", d, t)
+      link:Colorpicker(k3, "End", d, t)
+    end
+    function M.new(link, opts)
+      local aimL, silL, trigL, tgtL = opts.aimLink, opts.silentLink, opts.triggerLink, opts.targetLink
+      local G
+      pcall(function() G = a.d8().game() end)
+      G = G or {}
+      local function fvis(lnk, prefix)
+        local show = lnk:Toggle(prefix .. "_showfov", "Show FOV", false)
+        local sk = lnk:OnKey(prefix .. "_showfov")
+        for i, n in ipairs({"1", "2", "3"}) do sk:Colorpicker("color" .. n, "Color", Color3.new(1, 1, 1), 0) end
+        local function dep(el) el._parentEl = show return el end
+        local o = dep(lnk:Toggle(prefix .. "_fov_outline", "Outline", false))
+        local ok = lnk:OnKey(prefix .. "_fov_outline")
+        for _, n in ipairs({"1", "2", "3"}) do ok:Colorpicker("color" .. n, "Color", Color3.new(0, 0, 0), 0.7) end
+        local f = dep(lnk:Toggle(prefix .. "_fov_fill", "Fill", false))
+        local fk = lnk:OnKey(prefix .. "_fov_fill")
+        for _, n in ipairs({"1", "2", "3"}) do fk:Colorpicker("color" .. n, "Color", Color3.new(0, 0, 0), 0.7) end
+        dep(lnk:Slider(prefix .. "_fov_lerp", "Lerp", 1, 0.01, 1, 0.01, nil, "x"))
+        dep(lnk:Toggle(prefix .. "_fov_moving", "Moving Rotation", false))
+        dep(lnk:Slider(prefix .. "_fov_rotation", "Rotation", 0, 0, 360, 5, nil, "°"))
+        dep(lnk:Slider(prefix .. "_fov_rotation_speed", "Speed", 1, 0.1, 10, 0.1, nil, "rps"))
+        dep(lnk:Dropdown(prefix .. "_fov_settings", "FOV Settings", {"position on target", "position on barrel"}, {}):SetMode("multi"))
+      end
+      tgtL:Toggle("visibleonly", "Visible Only", false)
+      tgtL:Toggle("ignore_protected", "Ignore Protected", false)
+      tgtL:Toggle("disableflash", "Disable On Flash", false)
+      tgtL:Toggle("limitdistance", "Limit Distance", false)
+      tgtL:Slider("maxdistance", "Max Distance", 250, 25, 1000, 5, nil, "st")
+      tgtL:Slider("reactiontime", "Reaction Time", 0, 0, 500, 5, nil, "ms")
+      tgtL:Slider("forgettime", "Forget Time", 0, 0, 2000, 10, nil, "ms")
+      tgtL:Dropdown("part", "Target Part", PARTS, "Head")
+      tgtL:Dropdown("closest_blacklist", "Closest Part Blacklist", PARTS, {}):SetMode("multi")
+
+      aimL:Toggle("enabled", "Enabled", false)
+      aimL:Toggle("closest_part", "Closest Part", false)
+      aimL:Toggle("match_axis", "Closest Position", false)
+      aimL:Toggle("humanize", "Humanize", false)
+      aimL:Toggle("delay_position", "Delay Position", false)
+      local delayT = aimL:Get("delay_position")
+      for _, e in ipairs({aimL:Slider("delay_smooth_x", "X Smooth", 100, 1, 100, 1, nil, "%"), aimL:Slider("delay_smooth_y", "Y Smooth", 100, 1, 100, 1, nil, "%"), aimL:Slider("delay_smooth_jump", "Jump Smoothing", 100, 1, 100, 1, nil, "%")}) do e._parentEl = delayT end
+      local easeT = aimL:Toggle("easing", "Easing", false)
+      local easeDd = aimL:Dropdown("easing_style", "Easing Style", EASING_LIST, "Linear")
+      local easeGraph = aimL:CurveEditor("easing_curve", "Easing", 0, 100, {{x = 0, y = 0}, {x = 1, y = 1}})
+      easeDd._parentEl, easeGraph._parentEl = easeT, easeT
+      aimL:Slider("radius", "Radius", 100, 0, 1000, 5, nil, "px")
+      aimL:Slider("smoothing", "Smoothing", 100, 1, 100, 1, nil, "%")
+      fvis(aimL, "aimbot")
+
+      silL:Toggle("enabled", "Enabled", false)
+      silL:Toggle("manipulation", "Manipulation", false)
+      silL:Toggle("closest_part", "Closest Part", false)
+      silL:Toggle("visualize", "Visualize", true)
+      silL:Slider("radius", "Radius", 100, 0, 1000, 5, nil, "px")
+      silL:Slider("hitchance", "Hit Chance", 100, 1, 100, 1, nil, "%")
+      fvis(silL, "silent")
+
+      trigL:Toggle("enabled", "Enabled", false)
+      trigL:Slider("reaction_time", "Reaction Time", 100, 0, 300, 5, nil, "ms")
+      trigL:Slider("reaction_time_offset", "Reaction Time Offset", 0, 0, 100, 5, nil, "ms")
+      trigL:Slider("forget_time", "Forget Time", 0.5, 0, 10, 0.1, nil, "s")
+      trigL:Slider("shoot_delay", "Shoot Delay", 0, 0, 300, 5, nil, "ms")
+      trigL:Slider("max_distance", "Max Distance", 100, 25, 500, 5, nil, "st")
+      trigL:Dropdown("part_blacklist", "Part Blacklist", PARTS, {}):SetMode("multi")
+      trigL:Dropdown("settings", "Settings", {"no delay between targets", "anti katana"}, {"anti katana"}):SetMode("multi")
+      trigL:Dropdown("scoped", "Check Scoped If", {"Sniper", "Crossbow"}, {"Sniper", "Crossbow"}):SetMode("multi")
+
+      local function applyEase()
+        local f = EASING[peek(easeDd._state)] or EASING.Linear
+        local pts = {}
+        for i = 0, 10 do pts[#pts + 1] = {x = i / 10, y = math.clamp(f(i / 10), 0, 1)} end
+        if easeGraph.SetValue then pcall(easeGraph.SetValue, easeGraph, pts) else pcall(easeGraph._state, pts) end
+      end
+      easeDd:OnChange(applyEase)
+      task.defer(applyEase)
+      local conns = {}
+      local function listen(sig, fn) conns[#conns + 1] = sig:Connect(fn) end
+      local function enemies()
+        local out = {}
+        local ok, all = pcall(function() return a.dp().GetAll() end)
+        if not ok then return out end
+        local myTeam = peek(a.cZ().team)
+        for _, f in pairs(all) do
+          local alive = peek(f.alive)
+          if alive and not peek(f.isInvincible) then
+            local t = peek(f.team)
+            if not (myTeam and myTeam ~= "" and t == myTeam) then out[#out + 1] = f end
+          end
+        end
+        return out
+      end
+      local function viewCenter(cam)
+        local v = cam.ViewportSize
+        return Vector2.new(v.X / 2, v.Y / 2)
+      end
+      local function visible(cam, part, f)
+        local ch = peek(f.character)
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        rp.FilterDescendantsInstances = {LP.Character, cam}
+        local res = Workspace:Raycast(cam.CFrame.Position, part.Position - cam.CFrame.Position, rp)
+        return res == nil or (ch and res.Instance:IsDescendantOf(ch)) or false
+      end
+      local function nearestOnPart(cam, part, center)
+        local cf, sz = part.CFrame, part.Size / 2
+        local best, bd = nil, math.huge
+        for _, sx in ipairs({-1, 1}) do for _, sy in ipairs({-1, 1}) do for _, sz2 in ipairs({-1, 1}) do
+          local p, on = cam:WorldToViewportPoint((cf * CFrame.new(sx * sz.X, sy * sz.Y, sz2 * sz.Z)).Position)
+          if on then
+            local v = Vector2.new(p.X, p.Y)
+            local d = (v - center).Magnitude
+            if d < bd then best, bd = v, d end
+          end
+        end end end
+        return best
+      end
+      local function pick(radius, closest, closestPos)
+        local cam = Workspace.CurrentCamera
+        if not cam or not peek(a.cZ().alive) then return nil end
+        local center = viewCenter(cam)
+        local partName = tgtL:Peek("part") or "Head"
+        local black = tgtL:Peek("closest_blacklist")
+        local visOnly, limit = tgtL:Peek("visibleonly") == true, tgtL:Peek("limitdistance") == true and (tgtL:Peek("maxdistance") or 250)
+        local best, bestD = nil, math.huge
+        for _, f in ipairs(enemies()) do
+          local parts = peek(f.parts)
+          local plr = f.GetPlayer and f:GetPlayer()
+          if parts and plr then
+            local cand = {}
+            if closest then
+              for n, p in pairs(parts) do
+                if typeof(p) == "Instance" and p:IsA("BasePart") and not HITBOX_NAMES[n] and not setHas(black, n) then cand[#cand + 1] = p end
+              end
+            elseif parts[partName] then
+              cand[1] = parts[partName]
+            end
+            for _, p in ipairs(cand) do
+              local sp, on = cam:WorldToViewportPoint(p.Position)
+              if on and sp.Z > 0 then
+                local pos = Vector2.new(sp.X, sp.Y)
+                if closestPos then pos = nearestOnPart(cam, p, center) or pos end
+                local d = (pos - center).Magnitude
+                if d <= radius and d < bestD and (not limit or (p.Position - cam.CFrame.Position).Magnitude <= limit) and (not visOnly or visible(cam, p, f)) then
+                  best, bestD = {fighter = f, part = p, player = plr, screen = pos}, d
+                end
+              end
+            end
+          end
+        end
+        return best
+      end
+      local function gateTarget(state, found)
+        local now = os.clock()
+        local rt, ft = (tgtL:Peek("reactiontime") or 0) / 1000, (tgtL:Peek("forgettime") or 0) / 1000
+        if found then
+          if state.player ~= found.player then
+            state.player, state.since = found.player, now
+          end
+          state.lastSeen = now
+          if now - state.since < rt then return nil end
+          return found
+        end
+        if state.player and now - (state.lastSeen or 0) > ft then state.player = nil end
+        return nil
+      end
+      local function flashed()
+        return tgtL:Peek("disableflash") == true and Lighting:FindFirstChild("Flashbang") ~= nil
+      end
+
+      local aimState, silState = {}, {}
+      local lockT, lastPlr, trackVec, trackPlr = 0, nil, nil, nil
+      local function getCC()
+        local ok, cc = pcall(function() return a.cV().GetModule("CameraController") end)
+        if ok and type(cc) == "table" and cc.GetCameraCFrame and cc.SetRotation then return cc end
+        return nil
+      end
+      local function matchAxis(part, cf)
+        local lp = part.CFrame:PointToObjectSpace(cf.Position + cf.LookVector * (part.Position - cf.Position).Magnitude)
+        local h = part.Size / 2
+        return part.CFrame:PointToWorldSpace(Vector3.new(math.clamp(lp.X, -h.X, h.X), math.clamp(lp.Y, -h.Y, h.Y), math.clamp(lp.Z, -h.Z, h.Z)))
+      end
+      local BUSY = {[Enum.HumanoidStateType.Freefall] = true, [Enum.HumanoidStateType.Jumping] = true}
+      listen(RunService.Heartbeat, function(dt)
+        local cc = getCC()
+        if not cc or aimL:Peek("enabled") ~= true or flashed() then lastPlr, trackVec = nil, nil aimState.last = nil return end
+        local found = gateTarget(aimState, pick(aimL:Peek("radius") or 100, aimL:Peek("closest_part") == true, false))
+        aimState.last = found
+        if not found then lastPlr, trackVec = nil, nil return end
+        if lastPlr ~= found.player then lastPlr, lockT = found.player, os.clock() end
+        local ch = peek(found.fighter.character)
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        local cf = cc:GetCameraCFrame()
+        local pos = cf.Position
+        local target = found.part.Position
+        if aimL:Peek("match_axis") == true then target = matchAxis(found.part, cf) end
+        local function alpha(x) return math.min(x * dt * 120, 1) end
+        if aimL:Peek("delay_position") == true then
+          local ahead = pos + cf.LookVector * (cf.Position - target).Magnitude
+          if trackPlr ~= found.player or not trackVec then trackVec, trackPlr = ahead, found.player end
+          if (ahead - target).Magnitude < (trackVec - target).Magnitude then trackVec = ahead end
+          local sx = (aimL:Peek("delay_smooth_x") or 100) / 100
+          local sy = (aimL:Peek("delay_smooth_y") or 100) / 100
+          local sj = (aimL:Peek("delay_smooth_jump") or 100) / 100
+          local busy = hum and (BUSY[hum:GetState()] or hum.FloorMaterial == Enum.Material.Air)
+          local yy = busy and sj or sy
+          local ny = math.lerp(trackVec.Y, target.Y, alpha(yy))
+          local lx = trackVec:Lerp(target, alpha(sx))
+          trackVec = Vector3.new(lx.X, ny, lx.Z)
+          target = trackVec
+        else
+          trackVec = nil
+        end
+        if aimL:Peek("humanize") == true then
+          local d = (target - pos).Magnitude
+          local amp = math.clamp(d / 200, 0.02, 0.25)
+          target += Vector3.new((math.random() - 0.5) * amp, (math.random() - 0.5) * amp, (math.random() - 0.5) * amp)
+          target += cf.RightVector * math.sin(os.clock() * 6) * amp * 0.5
+        end
+        local k = (aimL:Peek("smoothing") or 100) / 100
+        if aimL:Peek("easing") == true then
+          local f = EASING[aimL:Peek("easing_style")] or EASING.Linear
+          k = k * math.max(f(math.clamp((os.clock() - lockT) / 0.35, 0, 1)), 0.0001)
+        end
+        local nf = cf:Lerp(CFrame.lookAt(pos, target), alpha(k))
+        if nf == nf then
+          cc:SetRotation(Vector2.new(nf:ToOrientation()))
+          pcall(function()
+            local sway = (cf:Inverse() * nf)
+            local o = Vector2.new(sway:ToOrientation())
+            local v = Vector2.new(o.X * 0.5, o.Y) * 14
+            local item = G.getEquippedWeapon and G.getEquippedWeapon()
+            local vm = item and item.ViewModel
+            if vm and vm._sway_spring then vm._sway_spring.Value = vm._sway_spring.Value + v * 35 end
+            if cc._sway_spring then cc._sway_spring.Value = cc._sway_spring.Value + v * 0.25 end
+          end)
+        end
+      end)
+
+      local lastManip
+      listen(RunService.Heartbeat, function()
+        local on = silL:Peek("enabled") == true
+        local found
+        if on and not flashed() then
+          found = gateTarget(silState, pick(silL:Peek("radius") or 100, silL:Peek("closest_part") == true, false))
+        end
+        if G.setBulletRedirectionChance then pcall(G.setBulletRedirectionChance, silL:Peek("hitchance") or 100) end
+        if G.setBulletRedirectionActive then pcall(G.setBulletRedirectionActive, on) end
+        if G.setBulletRedirectionTarget then
+          pcall(G.setBulletRedirectionTarget, found and {position = found.part.Position, player = found.player, part = found.part} or nil)
+        end
+        silState.last = found
+        local m = on and silL:Peek("manipulation") == true
+        if m ~= lastManip and G.setManipulationActive then lastManip = m pcall(G.setManipulationActive, m) end
+      end)
+
+      local nextAt, reactAt, tgtHum, forgetAt, shootAt = 0, 0, nil, 0, 0
+      listen(RunService.Heartbeat, function()
+        if trigL:Peek("enabled") ~= true or not peek(a.cZ().alive) then return end
+        local now = os.clock()
+        if now < nextAt or now < shootAt then return end
+        nextAt = now + 1 / 60
+        local cam = Workspace.CurrentCamera
+        if not cam then return end
+        local function retry()
+          reactAt = now + (trigL:Peek("reaction_time") or 100) / 1000 + (math.random() * 2 - 1) * (trigL:Peek("reaction_time_offset") or 0) / 1000
+        end
+        if G.getEquippedWeapon then
+          local w = G.getEquippedWeapon()
+          if not w then return retry() end
+          if G.getTargetingDisabled and G.getTargetingDisabled() then return retry() end
+          if setHas(trigL:Peek("scoped"), w.Name) and G.isScopedIn and not G.isScopedIn() then return retry() end
+        end
+        local dist = trigL:Peek("max_distance") or 100
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        local filt = {LP.Character, cam}
+        rp.FilterDescendantsInstances = filt
+        local black = trigL:Peek("part_blacklist")
+        local origin, dir = cam.CFrame.Position, cam.CFrame.LookVector * dist
+        local res = Workspace:Raycast(origin, dir, rp)
+        local guard = 0
+        while res and guard < 12 and (HITBOX_NAMES[res.Instance.Name] or setHas(black, res.Instance.Name)) do
+          guard += 1
+          filt[#filt + 1] = res.Instance
+          rp.FilterDescendantsInstances = filt
+          res = Workspace:Raycast(origin, dir, rp)
+        end
+        if not res then return retry() end
+        local model = res.Instance:FindFirstAncestorOfClass("Model")
+        local hum = model and model:FindFirstChildOfClass("Humanoid")
+        if not hum or hum.Health <= 0 then return retry() end
+        local plr = Players:GetPlayerFromCharacter(model)
+        if not plr or plr == LP then return retry() end
+        local fighter
+        for _, f in ipairs(enemies()) do
+          if f.GetPlayer and f:GetPlayer() == plr then fighter = f break end
+        end
+        if not fighter then return retry() end
+        local sets = trigL:Peek("settings")
+        if setHas(sets, "anti katana") and G.isPlayerDeflecting and G.isPlayerDeflecting(fighter) then return retry() end
+        if G.isPlayerTriggerBlocked and G.isPlayerTriggerBlocked(fighter) then return retry() end
+        if forgetAt < now then tgtHum = nil end
+        if (tgtHum and (tgtHum == hum or setHas(sets, "no delay between targets"))) or now >= reactAt then
+          tgtHum = hum
+          forgetAt = now + (trigL:Peek("forget_time") or 0.5)
+          shootAt = now + (trigL:Peek("shoot_delay") or 0) / 1000
+          if G.fire then pcall(G.fire) end
+        end
+      end)
+
+      local gui = Instance.new("ScreenGui")
+      gui.Name = "xocoFov"
+      gui.IgnoreGuiInset = true
+      gui.ResetOnSpawn = false
+      gui.DisplayOrder = 50
+      pcall(function() gui.Parent = (gethui and gethui()) or __S.CoreGui end)
+      local function ring(prefix, lnk)
+        local fr = Instance.new("Frame")
+        fr.AnchorPoint = Vector2.new(0.5, 0.5)
+        fr.BorderSizePixel = 0
+        fr.Visible = false
+        fr.Parent = gui
+        Instance.new("UICorner", fr).CornerRadius = UDim.new(1, 0)
+        local st = Instance.new("UIStroke", fr)
+        st.Thickness = 1.5
+        local g1 = Instance.new("UIGradient", fr)
+        local g2 = Instance.new("UIGradient", st)
+        local rot, pos = 0, nil
+        return function(dt, target, radiusKey)
+          if lnk:Peek(prefix .. "_showfov") ~= true or lnk:Peek("enabled") ~= true then fr.Visible = false return end
+          local cam = Workspace.CurrentCamera
+          local r = lnk:Peek(radiusKey) or 100
+          local center = viewCenter(cam)
+          local want = center
+          if setHas(lnk:Peek(prefix .. "_fov_settings"), "position on target") and target then want = target end
+          pos = pos and pos:Lerp(want, math.clamp(lnk:Peek(prefix .. "_fov_lerp") or 1, 0.01, 1)) or want
+          fr.Position = UDim2.fromOffset(pos.X, pos.Y)
+          fr.Size = UDim2.fromOffset(r * 2, r * 2)
+          local function seq(k)
+            return ColorSequence.new({
+              ColorSequenceKeypoint.new(0, colorOf(lnk:Peek(k .. "1"))),
+              ColorSequenceKeypoint.new(0.5, colorOf(lnk:Peek(k .. "2"))),
+              ColorSequenceKeypoint.new(1, colorOf(lnk:Peek(k .. "3")))
+            })
+          end
+          local fill = lnk:Peek(prefix .. "_fov_fill") == true
+          fr.BackgroundTransparency = fill and (lnk:PeekTransparency(prefix .. "_fov_fill.color1") or 0.7) or 1
+          fr.BackgroundColor3 = Color3.new(1, 1, 1)
+          g1.Color = fill and seq(prefix .. "_fov_fill.color") or seq(prefix .. "_showfov.color")
+          local outline = lnk:Peek(prefix .. "_fov_outline") == true
+          st.Enabled = true
+          st.Color = Color3.new(1, 1, 1)
+          g2.Color = seq(outline and prefix .. "_fov_outline.color" or prefix .. "_showfov.color")
+          if lnk:Peek(prefix .. "_fov_moving") == true then
+            rot = (rot + (lnk:Peek(prefix .. "_fov_rotation_speed") or 1) * 360 * dt) % 360
+          else
+            rot = lnk:Peek(prefix .. "_fov_rotation") or 0
+          end
+          g1.Rotation, g2.Rotation = rot, rot
+          fr.Visible = true
+        end
+      end
+      local aimRing, silRing = ring("aimbot", aimL), ring("silent", silL)
+      listen(RunService.RenderStepped, function(dt)
+        pcall(aimRing, dt, aimState.last and aimState.last.screen, "radius")
+        pcall(silRing, dt, silState.last and silState.last.screen, "radius")
+      end)
+
+      return {
+        Destroy = function()
+          for _, c in ipairs(conns) do c:Disconnect() end
+          pcall(function() gui:Destroy() end)
+          if G.setBulletRedirectionActive then pcall(G.setBulletRedirectionActive, false) end
+        end
+      }
+    end
+    return M
+  end
+  function a.zAim()
+    local aa = a.cache.zAim
+    if not aa then
+      aa = {c = __modImpl()}
+      a.cache.zAim = aa
     end
     return aa.c
   end
@@ -70105,18 +70612,15 @@ do
       aa.Mount(aT, bv)
       aa.Mount(aS, bv)
       local bw = aa.Tab(bq, "Aim", "rifle")
-      local bx, by, bz, bB, bC, bE = aa.ScopedSection(bw, "MAIN", 1, "legitbot"), aa.ScopedSection(bw, "TARGETTING", 1, "targetting"), aa.ScopedSection(bw, "AIM", 1, "aim"), aa.ScopedSection(bw, "TRIGGER", 2, "trigger"), aa.ScopedSection(bw, "SILENT AIM", 1, "bulletRedirection"), aa.ScopedSection(bw, "VISUALS", 2, "visuals"):Global()
+      local bz = aa.ScopedSection(bw, "AIMBOT", 1, "aim")
+      local bC = aa.ScopedSection(bw, "SILENT AIM", 2, "bulletRedirection")
+      local by = aa.ScopedSection(bw, "TARGETING", 1, "targetting")
+      local bB = aa.ScopedSection(bw, "TRIGGERBOT", 2, "trigger")
+      local bE = aa.ScopedSection(bw, "VISUALS", 2, "visuals"):Global()
       bw:UseScope(true)
       aa.Mount(ai, bE)
       aa.Mount(ah, bE)
-      aa.Mount(ag, bx, {
-        targettingLink = by,
-        aimLink = bz,
-        triggerLink = bB,
-        rcsLink = bx,
-        visualsLink = bE,
-        bulletRedirectionLink = bC
-      })
+      aa.Mount(a.zAim(), bz, {aimLink = bz, silentLink = bC, triggerLink = bB, targetLink = by})
       local bF = aa.Section(bw, "DEFLECT", 2, "autoDeflect")
       aa.Mount(aO, bF)
       local bG = aa.Group("VISUALS")
