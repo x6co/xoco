@@ -57078,9 +57078,11 @@ do
       end
       local v1, t1 = vel(math.max(1, n - 4), n)
       local v0, t0 = vel(math.max(1, n - 9), math.max(1, n - 4))
-      if not v1 then
-        local okv, av = pcall(ar, bb.velocity)
-        v1 = (okv and typeof(av) == "Vector3") and av or Vector3.zero
+      local okv, av = pcall(ar, bb.velocity)
+      if okv and typeof(av) == "Vector3" then
+        v1 = av
+      elseif not v1 then
+        v1 = Vector3.zero
       end
       local okp, ping = pcall(function()
         return __S.Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
@@ -57088,27 +57090,29 @@ do
       local T = (okp and type(ping) == "number" and ping or 60) / 2000 + 0.03
       do
         local inf = ar(ak.info)
-        local sp = type(inf) == "table" and (inf.ProjectileSpeed or inf.ProjectileVelocity or inf.Speed) or nil
+        local sp = type(inf) == "table" and inf.IsProjectile == true and (inf.ProjectileSpeed or inf.ProjectileVelocity) or nil
         local cam = ac.CurrentCamera
         if type(sp) == "number" and sp > 20 and cam then
           T = T + math.min((headPos - cam.CFrame.Position).Magnitude / sp, 0.35)
         end
       end
-      T = math.clamp(T, 0.03, 0.45)
+      T = math.clamp(T, 0.03, 0.25)
       local v1h = Vector3.new(v1.X, 0, v1.Z)
+      if v1h.Magnitude < 2.5 then return Vector3.zero end
       local disp = v1h * T
       local factor = 1
       if v0 and t0 and t1 and t1 > t0 then
         local v0h = Vector3.new(v0.X, 0, v0.Z)
         local acc = (v1h - v0h) / (t1 - t0)
-        if acc.Magnitude > 80 then acc = acc.Unit * 80 end
-        disp = disp + acc * (0.25 * T * T)
+        if acc.Magnitude > 40 then acc = acc.Unit * 40 end
+        local extra = acc * (0.25 * T * T)
+        if extra.Magnitude > 0.8 then extra = extra.Unit * 0.8 end
+        disp = disp + extra
         if v1h.Magnitude > 4 and v0h.Magnitude > 4 and v1h.Unit:Dot(v0h.Unit) < 0.25 then factor = 0.3 end
       end
       disp = disp * factor
-      if math.abs(v1.Y) >= 2.5 then
-        local dy = v1.Y * T - 0.5 * workspace.Gravity * T * T
-        disp = disp + Vector3.new(0, math.clamp(dy, -5, 5), 0)
+      if math.abs(v1.Y) >= 6 then
+        disp = disp + Vector3.new(0, math.clamp(v1.Y * T, -2, 2), 0)
       end
       local capD = aU:_isFlagged(bb:GetPlayer()) and 40 or 10
       if disp.Magnitude > capD then disp = disp.Unit * capD end
