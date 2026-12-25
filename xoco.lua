@@ -56781,7 +56781,13 @@ do
       if not aP then return nil end
       return aP:FindFirstChild("UseItem")
     end
+    local function fakeposModeOn()
+      local FS = getgenv().__xoco_fakeState
+      local RCm = getgenv().__xoco_rage
+      return FS ~= nil and FS.active == true and typeof(FS.serverCF) == "CFrame" and ((RCm ~= nil and RCm.fakeposMode == true) or FS.counter == true)
+    end
     local function getRemoteCooldown()
+      if fakeposModeOn() then return 0 end
       local aN = ar(ak.info)
       if type(aN) == "table" and type(aN.ShootCooldown) == "number" and aN.ShootCooldown > 0 then
         return aN.ShootCooldown * 0.9
@@ -56867,6 +56873,14 @@ do
         title = "Hide While Reloading",
         body = "Moves you to a void position while your gun is reloading so enemies cannot hit you, then returns when the reload ends."
       })
+      aW:Toggle("bait", "Bait", false):SetTip({
+        title = "Bait",
+        body = "Alternates between a decoy spot beside the target and the attack position, so the target aims at the decoy while you shoot."
+      })
+      aW:Toggle("hideDamage", "Hide On Damage", true):SetTip({
+        title = "Hide On Damage",
+        body = "When you take damage, you drop into the void for a moment so the next shots miss, then you return to the target."
+      })
       aX:Toggle("voidSpam", "Void Spam", false):SetTip({
         title = "Void Spam",
         body = "Alternate between sitting under the target and a void position."
@@ -56899,6 +56913,7 @@ do
         hideReload = true
       }
       aV._voidLink = aZ
+      aV._hideDmgLink = aW
       aV._voidSwapInterval = 0.1
       do
         local a_ = aW:Peek("weaponSlot")
@@ -57462,8 +57477,48 @@ do
     aT._holdAfterShot = 0.16
     aT._shouldVoidThisTick = LPH_NO_VIRTUALIZE(function(aV)
       local now = os.clock()
+      aV._baitDecoy = nil
       if now < (aV._holdUntil or 0) then return false end
       if now < (aV._voidUntil or 0) then return true end
+      do
+        local hl = aV._hideDmgLink
+        local okb, bv = false, nil
+        if hl then okb, bv = pcall(hl.Peek, hl, "bait") end
+        if okb and bv == true and aV._baitTP then
+          local ping = 0
+          pcall(function() ping = game:GetService("Players").LocalPlayer:GetNetworkPing() end)
+          if type(ping) ~= "number" or ping <= 0 then ping = 0.08 end
+          local settle = math.clamp(ping * 0.5 + 0.05, 0.05, 0.3)
+          local function newDecoy()
+            local me = aV._baitMe or aV._baitTP
+            local tp = aV._baitTP
+            local toward = Vector3.new(me.X - tp.X, 0, me.Z - tp.Z)
+            local dir = toward.Magnitude > 0.01 and toward.Unit or Vector3.new(0, 0, 1)
+            local perp = Vector3.new(-dir.Z, 0, dir.X)
+            local side = math.random(0, 1) == 1 and 1 or -1
+            local pos = tp + perp * (12 * side) + Vector3.new(0, 2, 0)
+            return CFrame.lookAt(pos, tp)
+          end
+          local bs = aV._bait
+          if not bs then
+            bs = {phase = "decoy", untilT = now + settle, cf = newDecoy()}
+            aV._bait = bs
+          elseif now >= bs.untilT then
+            if bs.phase == "decoy" then
+              bs.phase = "attack"
+              bs.untilT = now + settle + 0.2
+              bs.cf = nil
+            else
+              bs.phase = "decoy"
+              bs.untilT = now + settle
+              bs.cf = newDecoy()
+            end
+          end
+          aV._baitDecoy = bs.phase == "decoy" and bs.cf or nil
+          return bs.phase == "decoy"
+        end
+        aV._bait, aV._baitDecoy = nil, nil
+      end
       if not aV._cache.voidSpam then
         aV._vFlip = false
         return false
@@ -57962,7 +58017,9 @@ do
           )
           local lo = Vector3.new(-hs.X + 0.1, -hs.Y + 0.1, -hs.Z + 0.1) - cOff + ext
           local hi = Vector3.new(hs.X - 0.1, hs.Y - 0.1, hs.Z - 0.1) - cOff - ext
-          if hi.X < lo.X or hi.Y < lo.Y or hi.Z < lo.Z then return end
+          if hi.X < lo.X then local m = (hi.X + lo.X) * 0.5 lo, hi = Vector3.new(m, lo.Y, lo.Z), Vector3.new(m, hi.Y, hi.Z) end
+          if hi.Y < lo.Y then local m = (hi.Y + lo.Y) * 0.5 lo, hi = Vector3.new(lo.X, m, lo.Z), Vector3.new(hi.X, m, hi.Z) end
+          if hi.Z < lo.Z then local m = (hi.Z + lo.Z) * 0.5 lo, hi = Vector3.new(lo.X, lo.Y, m), Vector3.new(hi.X, hi.Y, m) end
           local D = hit.Position + dir * math.max(-stick, 0.8)
           if horiz then D = Vector3.new(D.X, P.Y + hgt, D.Z) end
           local loc = cf:PointToObjectSpace(D)
@@ -58000,11 +58057,18 @@ do
         end
       end
       local N = 32
-      for _, dy in ipairs({0, 1.5, -1.5}) do
-        for i = 0, N - 1 do
-          local ang = i / N * math.pi * 2
-          consider(P + Vector3.new(0, dy, 0), Vector3.new(math.cos(ang), 0, math.sin(ang)), true)
+      local function runScan()
+        for _, dy in ipairs({0, 1.5, -1.5}) do
+          for i = 0, N - 1 do
+            local ang = i / N * math.pi * 2
+            consider(P + Vector3.new(0, dy, 0), Vector3.new(math.cos(ang), 0, math.sin(ang)), true)
+          end
         end
+      end
+      runScan()
+      if not best and ZN then
+        ZN = nil
+        runScan()
       end
       local p2, orig, wrot
       if best then
@@ -58037,6 +58101,25 @@ do
       if not a_ then return end
       local a0 = a_.EquippedItem
       if not a0 then return end
+      do
+        local okH, hpL = pcall(ar, a_.health)
+        if okH and type(hpL) == "number" then
+          local lastHp = aV._lastHp
+          aV._lastHp = hpL
+          local hl = aV._hideDmgLink
+          local on = true
+          if hl then
+            local okp, v = pcall(hl.Peek, hl, "hideDamage")
+            if okp and v == false then on = false end
+          end
+          if on and lastHp and hpL < lastHp - 0.5 and hpL > 0 then
+            local nowD = os.clock()
+            if nowD >= (aV._holdUntil or 0) then
+              aV._voidUntil = math.max(aV._voidUntil or 0, nowD + 0.4)
+            end
+          end
+        end
+      end
       local a1, a2, a3 = aV:_pickTarget()
       local a4 = a1 ~= nil and a2 ~= nil
       do
@@ -58103,12 +58186,13 @@ do
         local bc
         local shieldBlocked = false
         if ba then
+          aV._baitTP, aV._baitMe = a7.Position, aZ.Position
           local bd, be = aV:_shouldVoidThisTick(), nil
           if bd then
             ST.kind = "void"
             aV._settleUntil = os.clock() + 0.09
             aV:_clearGlue()
-            be = aR(aZ.Position)
+            be = aV._baitDecoy or aR(aZ.Position)
           else
             local hb = ar(a8.parts).HitboxHead or a7
             local P = hb.Position + lead
@@ -58223,7 +58307,13 @@ do
               end
               local jv = Vector3.zero
               if not isSG and aV:_isFlagged(a8:GetPlayer()) then
-                jv = Vector3.new(-5 + math.random() * 15, 0, (math.random() - 0.5) * 15)
+                local jt = aV._jit
+                local nowJ = os.clock()
+                if not jt or jt.target ~= a8 or (nowJ - jt.at >= 0.08 and nowJ >= (aV._holdUntil or 0)) then
+                  jt = {target = a8, at = nowJ, v = Vector3.new((math.random() - 0.5) * 14, 0, (math.random() - 0.5) * 14)}
+                  aV._jit = jt
+                end
+                jv = jt and jt.v or Vector3.zero
               end
               local jp = p2 + sc.off + jv
               if workspace:Raycast(p2, jp - p2, rp) == nil and workspace:Raycast(jp, P - jp, rp) == nil then
@@ -58273,6 +58363,13 @@ do
             bf.player = a8:GetPlayer()
             bf.time = os.clock()
             be = am.RunStrafeOverride(bf, be)
+          end
+          getgenv().__xoco_rageTarget = {part = a7, position = a7.Position, at = os.clock()}
+          getgenv().__xoco_ragePlace = os.clock()
+          if fakeposModeOn() then
+            local FS = getgenv().__xoco_fakeState
+            be = FS.serverCF
+            if not bd then bc = FS.serverCF.Position + Vector3.new(0, 1.5, 0) end
           end
           aV._desiredCF = be
           if bd then bc = nil end
@@ -71297,6 +71394,8 @@ do
         body = "Above hovers over the target. Orbit circles them. Glue sticks to them. In Wall hides you inside the nearest wall."
       })
       bind("mode", "mode")
+      link:Toggle("fakeposMode", "Fake Pos Mode", false):SetTip({title = "Fake Pos Mode", body = "The ragebot shoots from your Fake Position underground spot instead of moving to the target. Needs Fake Position (or its counter) on."})
+      bind("fakeposMode", "fakeposMode")
       link:Slider("height", "Above Height", 10, 2, 25, 0.5, nil, "st"):SetTip({title = "Height", body = "How far above the target's head you sit."})
       reg("height", "height", {"Above"})
       link:Toggle("autoHeight", "Above Auto Height", true):SetTip({title = "Auto Height", body = "Drops lower automatically when there is a roof above the target."})
@@ -73448,6 +73547,279 @@ do
 end
 do
   local function __modImpl()
+    local Players, RunService, UIS, Workspace = __S.Players, __S.RunService, __S.UserInputService, __S.Workspace
+    local M = {}
+    function M.new(link)
+      link:Dropdown("counter", "Counter", {"none", "oaht tp underground"}, "none"):SetTip({title = "Counter", body = "oaht tp underground keeps the body underground beneath your own spot and moves it under the target only while the ragebot is placing a shot. It works without the Enabled toggle."})
+      link:Toggle("enabled", "Enabled", false):SetTip({title = "Fake Position", body = "Keeps your real body underground while the camera stays on the surface. Bind a key to the toggle to switch it quickly."})
+      link:Slider("depth", "Underground Depth", 5.8, 1, 25, 0.1, nil, "st"):SetTip({title = "Underground Depth", body = "How far below your surface spot the server body is held."})
+      link:Toggle("walk", "Dynamic Walk", true):SetTip({title = "Dynamic Walk", body = "WASD moves the surface spot, so the underground body follows you."})
+      link:Toggle("camera", "Surface Camera", false):SetTip({title = "Surface Camera", body = "Lifts your view to the surface spot instead of your own underground spot."})
+      link:Toggle("noclip", "Auto Noclip Underground", true):SetTip({title = "Auto Noclip", body = "Turns off collisions on your character while the fake position is active."})
+      link:Toggle("handoff", "Handoff On Shoot", false):SetTip({title = "Handoff On Shoot", body = "Puts your body on the surface for two frames each time you press fire."})
+      link:Toggle("ghost", "Visualize Ghost", true):SetTip({title = "Visualize Ghost", body = "Draws a box where your surface spot is."})
+      local ghostPick = link:Colorpicker("ghostColor", "Ghost Color", Color3.fromRGB(0, 162, 255), 0)
+      ghostPick:SetTip({title = "Ghost Color", body = "Color of the surface ghost box."})
+      link:Toggle("panic", "Panic Jitter", false):SetTip({title = "Panic Jitter", body = "Randomly shakes the underground body sideways."})
+      link:Slider("panicMin", "Panic X Min", -5, -15, 0, 1, nil, "st")
+      link:Slider("panicMax", "Panic X Max", 5, 0, 15, 1, nil, "st")
+      link:Toggle("panicZ", "Panic Z Axis", false)
+      link:Toggle("hideMeshes", "Hide Character Meshes", true):SetTip({title = "Hide Character Meshes", body = "Makes your character invisible locally while the fake position is active."})
+      link:Toggle("freezePose", "Freeze Animation Pose", true):SetTip({title = "Freeze Animation Pose", body = "Holds a still pose on your character while the fake position is active."})
+      link:Toggle("zeroVel", "Zero Assembly Velocity", true):SetTip({title = "Zero Velocity", body = "Clears velocity each frame so the body does not drift."})
+      link:Toggle("invertPitch", "Invert Head Pitch", false):SetTip({title = "Invert Head Pitch", body = "Tilts the underground body by the custom pitch."})
+      link:Slider("pitch", "Custom Pitch", -89, -89, 89, 1, nil, "deg")
+      link:Slider("yaw", "Custom Yaw", 0, 0, 360, 1, nil, "deg")
+      local lp = Players.LocalPlayer
+      local function T(k) return link:Peek(k) == true end
+      local function counterOn()
+        local v = link:Peek("counter")
+        if type(v) == "table" then v = v[1] end
+        return type(v) == "string" and string.lower(v) == "oaht tp underground"
+      end
+      local function N(k, d)
+        local v = tonumber(link:Peek(k))
+        return v == nil and d or v
+      end
+      local function character()
+        local char = lp.Character
+        return char, char and char:FindFirstChild("HumanoidRootPart"), char and char:FindFirstChildOfClass("Humanoid")
+      end
+      local guiParent
+      pcall(function() if type(gethui) == "function" then guiParent = gethui() end end)
+      if not guiParent then pcall(function() guiParent = game:GetService("CoreGui") end) end
+      local st = {active = false, virtual = nil, hrp = nil, originals = nil, track = nil, ghost = nil, clientCF = nil}
+      local function captureMeshes()
+        local char = lp.Character
+        if not char or st.originals then return end
+        st.originals = {}
+        for _, inst in ipairs(char:GetDescendants()) do
+          if inst:IsA("BasePart") or inst:IsA("Decal") then st.originals[#st.originals + 1] = {part = inst, tr = inst.Transparency} end
+        end
+      end
+      local function hideMeshes()
+        if not st.originals then return end
+        for _, e in ipairs(st.originals) do
+          if e.part and e.part.Parent and e.part.Transparency ~= 1 then pcall(function() e.part.Transparency = 1 end) end
+        end
+      end
+      local function restoreMeshes()
+        if not st.originals then return end
+        for _, e in ipairs(st.originals) do
+          if e.part and e.part.Parent then pcall(function() e.part.Transparency = e.tr end) end
+        end
+        st.originals = nil
+      end
+      local function playPose()
+        if st.track then return end
+        local _, _, hum = character()
+        if not hum then return end
+        pcall(function()
+          local anim = Instance.new("Animation")
+          anim.AnimationId = "rbxassetid://10714003221"
+          local track = hum:LoadAnimation(anim)
+          track:Play(0, 1, 0)
+          track.TimePosition = 1.48
+          st.track = track
+        end)
+      end
+      local function stopPose()
+        if not st.track then return end
+        pcall(function()
+          st.track:Stop()
+          st.track:Destroy()
+        end)
+        st.track = nil
+      end
+      local function updateGhost()
+        local show = st.active and T("ghost") and st.virtual ~= nil
+        if show then
+          if not st.ghost or not st.ghost.Parent then
+            local box = Instance.new("BoxHandleAdornment")
+            box.Name = "xocoFakeGhost"
+            box.Size = Vector3.new(2, 5, 1)
+            box.Transparency = 0.55
+            box.AlwaysOnTop = true
+            box.ZIndex = 5
+            box.Adornee = Workspace.Terrain
+            pcall(function() box.Parent = guiParent end)
+            st.ghost = box
+          end
+          st.ghost.CFrame = st.virtual
+          local c = link:Peek("ghostColor")
+          if typeof(c) == "Color3" then st.ghost.Color3 = c end
+        elseif st.ghost then
+          pcall(function() st.ghost:Destroy() end)
+          st.ghost = nil
+        end
+      end
+      local function activate()
+        local _, hrp = character()
+        st.active = true
+        st.hrp = hrp
+        st.virtual = hrp and hrp.CFrame or nil
+        if T("hideMeshes") then captureMeshes() hideMeshes() end
+        if T("freezePose") then playPose() end
+      end
+      local function deactivate()
+        st.active = false
+        restoreMeshes()
+        stopPose()
+        local _, hrp = character()
+        if hrp and st.virtual then
+          pcall(function()
+            if T("zeroVel") then
+              hrp.AssemblyLinearVelocity = Vector3.zero
+              hrp.AssemblyAngularVelocity = Vector3.zero
+            end
+            hrp.CFrame = st.virtual
+          end)
+        end
+        st.virtual, st.hrp, st.clientCF = nil, nil, nil
+        updateGhost()
+      end
+      local handoffTicks, wasDown = 0, false
+      local function firing()
+        if not T("handoff") then
+          handoffTicks, wasDown = 0, false
+          return false
+        end
+        local ok, down = pcall(UIS.IsMouseButtonPressed, UIS, Enum.UserInputType.MouseButton1)
+        down = ok and down == true
+        if down and not wasDown then handoffTicks = 2 end
+        wasDown = down
+        if handoffTicks > 0 then
+          handoffTicks -= 1
+          return true
+        end
+        return false
+      end
+      local published = {active = false, serverCF = nil, virtualCF = nil, counter = false}
+      getgenv().__xoco_fakeState = published
+      local function ragebotBusy()
+        local RCc = getgenv().__xoco_rage
+        if (RCc and RCc.fakeposMode == true) or published.counter then return false end
+        local last = getgenv().__xoco_ragePlace
+        return type(last) == "number" and os.clock() - last < 0.1
+      end
+      local function enemyRoot()
+        local last = getgenv().__xoco_rageTarget
+        if type(last) ~= "table" or type(last.at) ~= "number" or os.clock() - last.at >= 0.2 then return nil end
+        local part = last.part
+        if typeof(part) ~= "Instance" or not part.Parent then return nil end
+        local model = part:FindFirstAncestorOfClass("Model")
+        local root = model and model:FindFirstChild("HumanoidRootPart")
+        local hum = model and model:FindFirstChildOfClass("Humanoid")
+        if root and hum and hum.Health > 0 then return root end
+        return part
+      end
+      local hb = RunService.Heartbeat:Connect(function(dt)
+        pcall(function()
+          local on = T("enabled") or counterOn()
+          if on ~= st.active then
+            if on then activate() else deactivate() end
+          end
+          published.active = st.active
+          published.counter = st.active and counterOn() or false
+          if not st.active then
+            published.serverCF, published.virtualCF = nil, nil
+            return
+          end
+          local char, hrp, hum = character()
+          if not char or not hrp or not hum then return end
+          if hrp ~= st.hrp then
+            st.hrp = hrp
+            st.virtual = hrp.CFrame
+            st.originals = nil
+            if T("hideMeshes") then captureMeshes() end
+            stopPose()
+            if T("freezePose") then playPose() end
+          end
+          if T("hideMeshes") then
+            if not st.originals then captureMeshes() end
+            hideMeshes()
+          elseif st.originals then
+            restoreMeshes()
+          end
+          if T("freezePose") then playPose() else stopPose() end
+          local cam = Workspace.CurrentCamera
+          local look = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
+          local yaw = math.atan2(-look.X, -look.Z)
+          local surfaceRot = CFrame.Angles(0, yaw, 0)
+          if not st.virtual then st.virtual = hrp.CFrame end
+          local vp = st.virtual.Position
+          if T("walk") and hum.MoveDirection.Magnitude > 0 then
+            vp = vp + hum.MoveDirection * (hum.WalkSpeed * dt)
+          end
+          st.virtual = CFrame.new(vp) * surfaceRot
+          if T("noclip") then
+            for _, part in ipairs(char:GetDescendants()) do
+              if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
+            end
+          end
+          updateGhost()
+          local depth = N("depth", 5.8)
+          local anchor = st.virtual.Position
+          if counterOn() then
+            local er = enemyRoot()
+            if er then anchor = er.Position end
+          end
+          local under = anchor - Vector3.new(0, depth, 0)
+          local ownUnder = CFrame.new(st.virtual.Position - Vector3.new(0, depth, 0)) * surfaceRot
+          st.clientCF = T("camera") and st.virtual or ownUnder
+          if T("panic") then
+            local a, b = N("panicMin", -5), N("panicMax", 5)
+            local lo, hi = math.min(a, b), math.max(a, b)
+            local jx = lo + math.random() * (hi - lo)
+            local jz = T("panicZ") and ((math.random() - 0.5) * (hi - lo)) or 0
+            under = under + Vector3.new(jx, 0, jz)
+          end
+          local pitch = T("invertPitch") and N("pitch", -89) or 0
+          local serverCF = CFrame.new(under) * surfaceRot * CFrame.Angles(math.rad(pitch), math.rad(N("yaw", 0)), 0)
+          published.serverCF, published.virtualCF = serverCF, st.virtual
+          if ragebotBusy() then return end
+          if T("zeroVel") then
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.AssemblyAngularVelocity = Vector3.zero
+          end
+          if firing() then
+            hrp.CFrame = st.virtual
+            published.serverCF = st.virtual
+            return
+          end
+          hrp.CFrame = serverCF
+        end)
+      end)
+      local bindName = "xocoFakePosCam"
+      pcall(function()
+        RunService:BindToRenderStep(bindName, Enum.RenderPriority.Camera.Value - 1, function()
+          if not st.active then return end
+          local _, hrp = character()
+          if hrp and st.clientCF then hrp.CFrame = st.clientCF end
+        end)
+      end)
+      return {
+        Destroy = function()
+          hb:Disconnect()
+          pcall(function() RunService:UnbindFromRenderStep(bindName) end)
+          if st.active then deactivate() end
+          if st.ghost then pcall(function() st.ghost:Destroy() end) end
+        end
+      }
+    end
+    return M
+  end
+  function a.zFakePos()
+    local aa = a.cache.zFakePos
+    if not aa then
+      aa = {c = __modImpl()}
+      a.cache.zFakePos = aa
+    end
+    return aa.c
+  end
+end
+do
+  local function __modImpl()
     local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar, as, at, au, av, aw, ax, ay, az, aA, aB, aC, aD, aE, aF, aG, aH, aI, aJ, aK, aL, aM, aN, aO, aP, aQ, aR, aS, aT, aU, aV, aW, aX, aY, aZ, a_, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, b, ba, bb, bc, bd, be, bf, bg, bh, bi, bj, bk, bl, bm, bn, bo = a.dr(), a.a(), a.dp(), a.cY(), a.dT(), a.dV(), a.d9(), a.eb(), a.ec(), a.dS(), a.ei(), a.ej(), a.bZ(), a.el(), a.em(), a.en(), a.eo(), a.ep(), a.es(), a.eu(), a.ew(), a.eB(), a.eE(), a.eG(), a.eI(), a.eK(), a.eM(), a.eO(), a.eP(), a.eQ(), a.eS(), a.eU(), a.eW(), a.eY(), a.e_(), a.e0(), a.e1(), a.e2(), a.e6(), a.e7(), a.e8(), a.e9(), a.fb(), a.fc(), a.fd(), a.fe(), a.ff(), a.fh(), a.fj(), a.fk(), a.fl(), a.fm(), a.fn(), a.fo(), a.fp(), a.fq(), a.fr(), a.ft(), a.fu(), a.fv(), a.fw(), a.fx(), a.fy(), a.fA(), a.fQ(), a.fR(), a.fT(), a.fU(), a.fV(), a.fW(), a.fY(), a.fZ(), a.f0(), a.f1(), a.f4(), a.ga(), a.e3(), a.c6(), a.g()
     local bp = bo.peek
     return function()
@@ -73475,6 +73847,8 @@ do
       aa.Mount(a.zRage(), brs)
       local brH = aa.Section(br, "INDICATOR", 2, "rageHud")
       aa.Mount(a.zRageHud(), brH)
+      local brFP = aa.Section(br, "FAKE POSITION", 2, "fakePos")
+      aa.Mount(a.zFakePos(), brFP)
       local brW = aa.Tab(bq, "Weapons", "he_grenade")
       local bt = aa.Section(brW, "WEAPON MODS", 1, "ragebot")
       aa.Mount(a1, bt)
