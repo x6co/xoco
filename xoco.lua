@@ -337,23 +337,24 @@ local function renderSet(d, c, now)
 			d.BoxInlineGradient.Rotation = (E.box_rotation or 90) + spin
 			d.BoxOutlineGradient.Transparency = NS({ NK(0, E.box_transparency_a), NK(1, E.box_transparency_b) })
 			d.BoxOutlineGradient.Rotation = (E.box_rotation or 90) + spin
-			d.BoxFill.Visible = E.box_fill
-			d.BoxFill.Size = UO(BW, BH)
-			d.BoxFillGradient.Rotation = (E.box_fill_rotation or 90) + spin
-			d.BoxFillGradient.Color = CS({ CK(0, E.box_fill_color_a), CK(1, E.box_fill_color_b) })
-			d.BoxFillGradient.Transparency = NS({ NK(0, E.box_fill_transparency_a), NK(1, E.box_fill_transparency_b) })
 		else
-			d.BoxOutlineHolder.Visible = false d.BoxInlineHolder.Visible = false d.BoxFill.Visible = false
+			d.BoxOutlineHolder.Visible = false d.BoxInlineHolder.Visible = false
 			d.CornerHolder.Visible = true d.CornerHolder.Size = UO(BW + 2, BH + 2)
 			for i = 1, 8 do
 				local line, lay = d.lines[i], CORNER_LAYOUT[i]
 				line.Position, line.Size, line.AnchorPoint, line.Rotation = lay[1], lay[2], lay[3], lay[4]
-				line.BackgroundColor3 = boxA
-				line.BackgroundTransparency = E.box_transparency_a
-				line:FindFirstChildOfClass("UIStroke").Transparency = E.box_transparency_a
+				local top = i <= 4
+				line.BackgroundColor3 = top and boxA or boxB
+				line.BackgroundTransparency = top and E.box_transparency_a or E.box_transparency_b
+				line:FindFirstChildOfClass("UIStroke").Transparency = top and E.box_transparency_a or E.box_transparency_b
 				line.Visible = true
 			end
 		end
+		d.BoxFill.Visible = E.box_fill
+		d.BoxFill.Size = E.box_type == "Corners" and UO(BW + 2, BH + 2) or UO(BW, BH)
+		d.BoxFillGradient.Rotation = (E.box_fill_rotation or 90) + spin
+		d.BoxFillGradient.Color = CS({ CK(0, E.box_fill_color_a), CK(1, E.box_fill_color_b) })
+		d.BoxFillGradient.Transparency = NS({ NK(0, E.box_fill_transparency_a), NK(1, E.box_fill_transparency_b) })
 	else
 		d.BoxGlow.ImageTransparency = 1
 		d.BoxOutlineHolder.Visible = false d.BoxInlineHolder.Visible = false d.BoxFill.Visible = false d.CornerHolder.Visible = false
@@ -548,6 +549,12 @@ function sync(s, peek)
 		E.box_fill_color_a = fa or E.box_fill_color_a
 		E.box_fill_color_b = fb or E.box_fill_color_b
 		E.box_fill_transparency_a, E.box_fill_transparency_b = fta or 0.85, ftb or 0.85
+		E.box_glow = peekv(b.glow, peek) == true
+		local ga, gta = snap(b.glowColor)
+		local gb, gtb = snap(b.glowColorB)
+		E.box_glow_color_a = ga or E.box_glow_color_a
+		E.box_glow_color_b = gb or E.box_glow_color_b
+		E.box_glow_transparency_a, E.box_glow_transparency_b = gta or 0.35, gtb or 0.35
 	end
 	if hb then
 		E.health_bar = peekv(hb.enabled, peek) == true
@@ -570,6 +577,9 @@ function sync(s, peek)
 		E.skeleton = peekv(sk.enabled, peek) == true
 		local c, t = snap(sk.color)
 		if c then E.skeleton_color = c E.skeleton_transparency = t or 0 end
+		E.skeleton_outline = peekv(sk.outline, peek) == true
+		local oc, ot = snap(sk.outlineColor)
+		if oc then E.skeleton_outline_color = oc end
 		local th = peekv(sk.thickness, peek)
 		if type(th) == "number" then E.skeleton_thickness = th end
 	end
@@ -38767,6 +38777,10 @@ do
           body = "Corner length as a share of the box. Stays this share at any distance."
         })
       end
+      aM:Toggle("glow", "Glow", false):SetTip({title = "Glow", body = "Soft glow around the box."})
+      local aGl = aM:OnKey("glow")
+      aGl:Colorpicker("glowColor", "Glow Color A", Color3.fromRGB(110, 190, 255), 0.35)
+      aGl:Colorpicker("glowColorB", "Glow Color B", Color3.fromRGB(100, 100, 200), 0.35)
       local aP, aQ, aR, aS, aT = aK:Get("box.opts.mode"), aK:Get("box.opts.color"), aK:Get("box.opts.outline"), aK:Get("box.opts.outline.outlineColor"), aq and aK:Get("box.opts.corner.length") or {_state = aa.atom(25)}
       local function buildOpts()
         return {
@@ -38805,6 +38819,9 @@ do
         mode = aP,
         color = aQ,
         colorB = aK:Get("box.opts.colorB"),
+        glow = aK:Get("box.opts.glow"),
+        glowColor = aK:Get("box.opts.glow.glowColor"),
+        glowColorB = aK:Get("box.opts.glow.glowColorB"),
         outline = aR,
         outlineColor = aS,
         fill = aK:Get("box.opts.fill"),
@@ -56352,7 +56369,7 @@ do
     function aT._pickTarget(aU)
       local aV, aW = ar(ai.team), ac.CurrentCamera
       local aX, aY = aW and aW.CFrame.Position or Vector3.zero, ar(ai.parts).Head
-      local aZ, a_, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, b = aY and aY.Position or aX, nil, nil, math.huge, -1, nil, nil, math.huge, -1, am.GetForcedTarget(), not aU._cache.targetStrafe and not ak.IsMelee(), am.HasTargetFilters(), nil
+      local aZ, a_, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, b = aY and aY.Position or aX, nil, nil, math.huge, -1, nil, nil, math.huge, -1, am.GetForcedTarget(), false, am.HasTargetFilters(), nil
       if a9 then
         local ba = ak.GetLocalFighter()
         b = ba and ba.EquippedItem
