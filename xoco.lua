@@ -56991,6 +56991,8 @@ do
       end
       if not aZ then return end
       if ak.GetEquippedSlot() ~= aZ then
+        if os.clock() - (aV._lastEquipAt or 0) < 0.35 then return end
+        aV._lastEquipAt = os.clock()
         ak.EquipSlot(aZ)
         return
       end
@@ -57027,6 +57029,74 @@ do
         aV._pendingShot = nil
       end
     end
+    function aT._wallSpot(aV, P, targetChar)
+      local RC = getgenv().__xoco_rage or {}
+      local now = os.clock()
+      local c = aV._wallCache
+      if c and now - c.t < 0.12 and (P - c.P).Magnitude < 2.5 and c.char == targetChar then return c.p2, c.orig end
+      local range = RC.wallRange or 150
+      local stick, hgt = RC.wallStick or -1, RC.wallHeight or -1
+      local filt = {at.Character, targetChar}
+      for _, pl in ipairs(__S.Players:GetPlayers()) do
+        if pl.Character then filt[#filt + 1] = pl.Character end
+      end
+      local rp = RaycastParams.new()
+      rp.FilterType = Enum.RaycastFilterType.Exclude
+      rp.IgnoreWater = true
+      rp.FilterDescendantsInstances = filt
+      local inc = RaycastParams.new()
+      inc.FilterType = Enum.RaycastFilterType.Include
+      local best, bestScore
+      local N = 32
+      for _, dy in ipairs({0, 1.5, -1.5}) do
+        for i = 0, N - 1 do
+          local ang = i / N * math.pi * 2
+          local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+          local o = P + Vector3.new(0, dy, 0)
+          local hit = workspace:Raycast(o, dir * range, rp)
+          if hit then
+            local part = hit.Instance
+            if part.CanCollide and part.Transparency < 1 then
+              local span = part.Size.Magnitude + 1
+              inc.FilterDescendantsInstances = {part}
+              local back = workspace:Raycast(hit.Position + dir * span, -dir * span, inc)
+              local thick = back and (back.Position - hit.Position):Dot(dir) or 0
+              if thick >= 1 then
+                local dist = (hit.Position - P).Magnitude
+                local inside
+                if stick < 0 then
+                  inside = hit.Position + dir * math.min(-stick, thick - 0.2)
+                else
+                  inside = hit.Position - dir * stick
+                end
+                local spot = Vector3.new(inside.X, P.Y + hgt, inside.Z)
+                local orig = hit.Position - dir * 0.15
+                local los = workspace:Raycast(orig, P - orig, rp)
+                if los == nil then
+                  local score = RC.wallFlip and -dist or dist
+                  score = score - math.min(thick, 4) * 0.5
+                  if not bestScore or score < bestScore then
+                    bestScore, best = score, {spot, orig}
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+      local p2, orig
+      if best then
+        p2, orig = best[1], best[2]
+      elseif RC.wallGlue ~= false then
+        local cam = workspace.CurrentCamera
+        local lv = cam and cam.CFrame.LookVector or Vector3.new(0, 0, 1)
+        lv = Vector3.new(lv.X, 0, lv.Z)
+        lv = lv.Magnitude > 0.01 and lv.Unit or Vector3.new(0, 0, 1)
+        p2 = P - lv * 2
+      end
+      aV._wallCache = {t = now, P = P, p2 = p2, orig = orig, char = targetChar}
+      return p2, orig
+    end
     function aT._tick(aV, aW)
       local aX = aV._cache
       aV._desiredCF = nil
@@ -57059,6 +57129,13 @@ do
       if a4 and a5 then
         ensureAiming(a0)
         local a7, a8 = a2, a1
+        do
+          local wn = a0.Name
+          if wn == "Shotgun" or wn == "Shorty" or wn == "Flamethrower" then
+            local body = ar(a8.parts).HitboxBody
+            if body then a7 = body end
+          end
+        end
         local a9 = (ar(a8.hrp))
         ao.setTarget(ar(a8.parts).HitboxHead)
         local b, ba, bb = false, nil, nil
@@ -57169,26 +57246,8 @@ do
                   aV._wallKey = key
                 end
               else
-                local range, bestD = RC.wallRange or 16, math.huge
-                pcall(function()
-                  for i = 0, 15 do
-                    local ang = i / 16 * math.pi * 2
-                    local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
-                    local hit = workspace:Raycast(P, dir * range, rp)
-                    if hit and hit.Instance.CanCollide and hit.Instance.Transparency < 1 then
-                      local sz = hit.Instance.Size
-                      local thick = math.min(sz.X, sz.Y, sz.Z)
-                      if thick >= 1 then
-                        local d = (hit.Position - P).Magnitude
-                        if d < bestD then
-                          bestD = d
-                          p2 = hit.Position + dir * math.min(thick * 0.5, 0.9)
-                          orig = hit.Position - dir * 0.15
-                        end
-                      end
-                    end
-                  end
-                end)
+                local wp, wo = aV:_wallSpot(P, ar(a8.character))
+                if wp then p2, orig = wp, wo end
               end
             end
             if not p2 then
@@ -70157,7 +70216,7 @@ do
       leadMode = "Auto", lead = 0.06,
       orbitRadius = 6, orbitSpeed = 120, orbitHeight = 6, orbitRandom = 0, orbitSpiral = false, orbitDir = "Clockwise",
       glueOffset = 2, glueSide = "Behind",
-      wallRange = 16, wallAI = false, wallLearn = false, wallTrainer = false, wallMinThick = 1,
+      wallRange = 150, wallStick = -1, wallHeight = -1, wallFlip = false, wallGlue = true, wallAI = false, wallLearn = false, wallTrainer = false, wallMinThick = 1,
       standOrigin = 1.75, crouchOrigin = 0.25
     }
     getgenv().__xoco_rage = RC
@@ -70223,6 +70282,16 @@ do
       reg("glueOffset", "glueOffset", {"Glue"})
       link:Dropdown("glueSide", "Glue Side", {"Behind", "Above", "Below"}, "Behind"):SetTip({title = "Glue Side", body = "Which side of the target you stick to."})
       reg("glueSide", "glueSide", {"Glue"})
+      link:Slider("wallStick", "In Wall Stick Out", -1, -5, 3, 0.05, nil, "st"):SetTip({title = "Stick Out", body = "How far you sit inside the wall (negative) or stick out of it toward the target (positive)."})
+      reg("wallStick", "wallStick", {"In Wall"})
+      link:Slider("wallHeight", "In Wall Height", -1, -5, 4, 0.05, nil, "st"):SetTip({title = "Height", body = "Vertical offset of your spot relative to the target."})
+      reg("wallHeight", "wallHeight", {"In Wall"})
+      link:Slider("wallRange", "In Wall Range", 150, 15, 250, 1, nil, "st"):SetTip({title = "Range", body = "How far from the target to search for walls."})
+      reg("wallRange", "wallRange", {"In Wall"})
+      link:Toggle("wallFlip", "In Wall Flip", false):SetTip({title = "Flip", body = "Picks the farthest valid wall instead of the nearest."})
+      reg("wallFlip", "wallFlip", {"In Wall"})
+      link:Toggle("wallGlue", "In Wall Glue Fallback", true):SetTip({title = "Glue Fallback", body = "Glues behind the target when no wall is found."})
+      reg("wallGlue", "wallGlue", {"In Wall"})
       link:Dropdown("leadMode", "Prediction", {"Auto", "Manual"}, "Auto"):SetTip({title = "Prediction", body = "Auto leads moving targets using your ping. Manual uses the slider."})
       bind("leadMode", "leadMode")
       link:Slider("lead", "Manual Lead", 0.06, 0, 0.3, 0.01, nil, "s"):SetTip({title = "Manual Lead", body = "Seconds of target movement to lead when Prediction is Manual."})
