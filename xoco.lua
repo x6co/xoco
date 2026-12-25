@@ -56781,13 +56781,7 @@ do
       if not aP then return nil end
       return aP:FindFirstChild("UseItem")
     end
-    local function fakeposModeOn()
-      local FS = getgenv().__xoco_fakeState
-      local RCm = getgenv().__xoco_rage
-      return FS ~= nil and FS.active == true and typeof(FS.serverCF) == "CFrame" and ((RCm ~= nil and RCm.fakeposMode == true) or FS.counter == true)
-    end
     local function getRemoteCooldown()
-      if fakeposModeOn() then return 0 end
       local aN = ar(ak.info)
       if type(aN) == "table" and type(aN.ShootCooldown) == "number" and aN.ShootCooldown > 0 then
         return aN.ShootCooldown * 0.9
@@ -58366,11 +58360,6 @@ do
           end
           getgenv().__xoco_rageTarget = {part = a7, position = a7.Position, at = os.clock()}
           getgenv().__xoco_ragePlace = os.clock()
-          if fakeposModeOn() then
-            local FS = getgenv().__xoco_fakeState
-            be = FS.serverCF
-            if not bd then bc = FS.serverCF.Position + Vector3.new(0, 1.5, 0) end
-          end
           aV._desiredCF = be
           if bd then bc = nil end
         else
@@ -71394,8 +71383,6 @@ do
         body = "Above hovers over the target. Orbit circles them. Glue sticks to them. In Wall hides you inside the nearest wall."
       })
       bind("mode", "mode")
-      link:Toggle("fakeposMode", "Fake Pos Mode", false):SetTip({title = "Fake Pos Mode", body = "The ragebot shoots from your Fake Position underground spot instead of moving to the target. Needs Fake Position (or its counter) on."})
-      bind("fakeposMode", "fakeposMode")
       link:Slider("height", "Above Height", 10, 2, 25, 0.5, nil, "st"):SetTip({title = "Height", body = "How far above the target's head you sit."})
       reg("height", "height", {"Above"})
       link:Toggle("autoHeight", "Above Auto Height", true):SetTip({title = "Auto Height", body = "Drops lower automatically when there is a roof above the target."})
@@ -73550,45 +73537,22 @@ do
     local Players, RunService, UIS, Workspace = __S.Players, __S.RunService, __S.UserInputService, __S.Workspace
     local M = {}
     function M.new(link)
-      link:Dropdown("counter", "Counter", {"none", "oaht tp underground"}, "none"):SetTip({title = "Counter", body = "oaht tp underground keeps the body underground beneath your own spot and moves it under the target only while the ragebot is placing a shot. It works without the Enabled toggle."})
       link:Toggle("enabled", "Enabled", false):SetTip({title = "Fake Position", body = "Keeps your real body underground while the camera stays on the surface. Bind a key to the toggle to switch it quickly."})
       link:Slider("depth", "Underground Depth", 5.8, 1, 25, 0.1, nil, "st"):SetTip({title = "Underground Depth", body = "How far below your surface spot the server body is held."})
       link:Toggle("walk", "Dynamic Walk", true):SetTip({title = "Dynamic Walk", body = "WASD moves the surface spot, so the underground body follows you."})
       link:Toggle("camera", "Surface Camera", false):SetTip({title = "Surface Camera", body = "Lifts your view to the surface spot instead of your own underground spot."})
       link:Toggle("noclip", "Auto Noclip Underground", true):SetTip({title = "Auto Noclip", body = "Turns off collisions on your character while the fake position is active."})
       link:Toggle("handoff", "Handoff On Shoot", false):SetTip({title = "Handoff On Shoot", body = "Puts your body on the surface for two frames each time you press fire."})
-      link:Toggle("ghost", "Visualize Ghost", true):SetTip({title = "Visualize Ghost", body = "Draws a box where your surface spot is."})
-      local ghostPick = link:Colorpicker("ghostColor", "Ghost Color", Color3.fromRGB(0, 162, 255), 0)
-      ghostPick:SetTip({title = "Ghost Color", body = "Color of the surface ghost box."})
-      link:Toggle("panic", "Panic Jitter", false):SetTip({title = "Panic Jitter", body = "Randomly shakes the underground body sideways."})
-      link:Slider("panicMin", "Panic X Min", -5, -15, 0, 1, nil, "st")
-      link:Slider("panicMax", "Panic X Max", 5, 0, 15, 1, nil, "st")
-      link:Toggle("panicZ", "Panic Z Axis", false)
       link:Toggle("hideMeshes", "Hide Character Meshes", true):SetTip({title = "Hide Character Meshes", body = "Makes your character invisible locally while the fake position is active."})
       link:Toggle("freezePose", "Freeze Animation Pose", true):SetTip({title = "Freeze Animation Pose", body = "Holds a still pose on your character while the fake position is active."})
       link:Toggle("zeroVel", "Zero Assembly Velocity", true):SetTip({title = "Zero Velocity", body = "Clears velocity each frame so the body does not drift."})
-      link:Toggle("invertPitch", "Invert Head Pitch", false):SetTip({title = "Invert Head Pitch", body = "Tilts the underground body by the custom pitch."})
-      link:Slider("pitch", "Custom Pitch", -89, -89, 89, 1, nil, "deg")
-      link:Slider("yaw", "Custom Yaw", 0, 0, 360, 1, nil, "deg")
       local lp = Players.LocalPlayer
       local function T(k) return link:Peek(k) == true end
-      local function counterOn()
-        local v = link:Peek("counter")
-        if type(v) == "table" then v = v[1] end
-        return type(v) == "string" and string.lower(v) == "oaht tp underground"
-      end
-      local function N(k, d)
-        local v = tonumber(link:Peek(k))
-        return v == nil and d or v
-      end
       local function character()
         local char = lp.Character
         return char, char and char:FindFirstChild("HumanoidRootPart"), char and char:FindFirstChildOfClass("Humanoid")
       end
-      local guiParent
-      pcall(function() if type(gethui) == "function" then guiParent = gethui() end end)
-      if not guiParent then pcall(function() guiParent = game:GetService("CoreGui") end) end
-      local st = {active = false, virtual = nil, hrp = nil, originals = nil, track = nil, ghost = nil, clientCF = nil}
+      local st = {active = false, virtual = nil, hrp = nil, originals = nil, track = nil, clientCF = nil}
       local function captureMeshes()
         local char = lp.Character
         if not char or st.originals then return end
@@ -73631,28 +73595,6 @@ do
         end)
         st.track = nil
       end
-      local function updateGhost()
-        local show = st.active and T("ghost") and st.virtual ~= nil
-        if show then
-          if not st.ghost or not st.ghost.Parent then
-            local box = Instance.new("BoxHandleAdornment")
-            box.Name = "xocoFakeGhost"
-            box.Size = Vector3.new(2, 5, 1)
-            box.Transparency = 0.55
-            box.AlwaysOnTop = true
-            box.ZIndex = 5
-            box.Adornee = Workspace.Terrain
-            pcall(function() box.Parent = guiParent end)
-            st.ghost = box
-          end
-          st.ghost.CFrame = st.virtual
-          local c = link:Peek("ghostColor")
-          if typeof(c) == "Color3" then st.ghost.Color3 = c end
-        elseif st.ghost then
-          pcall(function() st.ghost:Destroy() end)
-          st.ghost = nil
-        end
-      end
       local function activate()
         local _, hrp = character()
         st.active = true
@@ -73676,7 +73618,6 @@ do
           end)
         end
         st.virtual, st.hrp, st.clientCF = nil, nil, nil
-        updateGhost()
       end
       local handoffTicks, wasDown = 0, false
       local function firing()
@@ -73694,37 +73635,17 @@ do
         end
         return false
       end
-      local published = {active = false, serverCF = nil, virtualCF = nil, counter = false}
-      getgenv().__xoco_fakeState = published
-      local function ragebotBusy()
-        local RCc = getgenv().__xoco_rage
-        if (RCc and RCc.fakeposMode == true) or published.counter then return false end
+            local function ragebotBusy()
         local last = getgenv().__xoco_ragePlace
         return type(last) == "number" and os.clock() - last < 0.1
       end
-      local function enemyRoot()
-        local last = getgenv().__xoco_rageTarget
-        if type(last) ~= "table" or type(last.at) ~= "number" or os.clock() - last.at >= 0.2 then return nil end
-        local part = last.part
-        if typeof(part) ~= "Instance" or not part.Parent then return nil end
-        local model = part:FindFirstAncestorOfClass("Model")
-        local root = model and model:FindFirstChild("HumanoidRootPart")
-        local hum = model and model:FindFirstChildOfClass("Humanoid")
-        if root and hum and hum.Health > 0 then return root end
-        return part
-      end
       local hb = RunService.Heartbeat:Connect(function(dt)
         pcall(function()
-          local on = T("enabled") or counterOn()
+          local on = T("enabled")
           if on ~= st.active then
             if on then activate() else deactivate() end
           end
-          published.active = st.active
-          published.counter = st.active and counterOn() or false
-          if not st.active then
-            published.serverCF, published.virtualCF = nil, nil
-            return
-          end
+          if not st.active then return end
           local char, hrp, hum = character()
           if not char or not hrp or not hum then return end
           if hrp ~= st.hrp then
@@ -73757,26 +73678,11 @@ do
               if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
             end
           end
-          updateGhost()
           local depth = N("depth", 5.8)
-          local anchor = st.virtual.Position
-          if counterOn() then
-            local er = enemyRoot()
-            if er then anchor = er.Position end
-          end
-          local under = anchor - Vector3.new(0, depth, 0)
+          local under = st.virtual.Position - Vector3.new(0, depth, 0)
           local ownUnder = CFrame.new(st.virtual.Position - Vector3.new(0, depth, 0)) * surfaceRot
           st.clientCF = T("camera") and st.virtual or ownUnder
-          if T("panic") then
-            local a, b = N("panicMin", -5), N("panicMax", 5)
-            local lo, hi = math.min(a, b), math.max(a, b)
-            local jx = lo + math.random() * (hi - lo)
-            local jz = T("panicZ") and ((math.random() - 0.5) * (hi - lo)) or 0
-            under = under + Vector3.new(jx, 0, jz)
-          end
-          local pitch = T("invertPitch") and N("pitch", -89) or 0
-          local serverCF = CFrame.new(under) * surfaceRot * CFrame.Angles(math.rad(pitch), math.rad(N("yaw", 0)), 0)
-          published.serverCF, published.virtualCF = serverCF, st.virtual
+          local serverCF = CFrame.new(under) * surfaceRot
           if ragebotBusy() then return end
           if T("zeroVel") then
             hrp.AssemblyLinearVelocity = Vector3.zero
@@ -73784,7 +73690,6 @@ do
           end
           if firing() then
             hrp.CFrame = st.virtual
-            published.serverCF = st.virtual
             return
           end
           hrp.CFrame = serverCF
@@ -73803,7 +73708,6 @@ do
           hb:Disconnect()
           pcall(function() RunService:UnbindFromRenderStep(bindName) end)
           if st.active then deactivate() end
-          if st.ghost then pcall(function() st.ghost:Destroy() end) end
         end
       }
     end
