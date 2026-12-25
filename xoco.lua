@@ -17198,7 +17198,7 @@ do
           LayoutOrder = 2
         }, ae.Dictionary.join({
           UIStroke = ah("UIStroke", {Color = ar, Thickness = 1}),
-          UICorner = ah("UICorner", {CornerRadius = UDim.new(0, 6)}),
+          UICorner = ah("UICorner", {CornerRadius = UDim.new(0, 8)}),
           UIPadding = ah("UIPadding", {
             PaddingLeft = UDim.new(0, 10),
             PaddingRight = UDim.new(0, 10),
@@ -17278,7 +17278,7 @@ do
           AnchorPoint = Vector2.new(0.5, 0.5),
           Position = UDim2.new(0.5, 0, 0.5, 0)
         }),
-        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 4)}),
+        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 6)}),
         UIStroke = ag("UIStroke", {Color = an.binding, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1})
       })
     end
@@ -17556,7 +17556,7 @@ do
           [aa.Event.MouseEnter] = aX,
           [aa.Event.MouseLeave] = aY
         }, {
-          UICorner = at("UICorner", {CornerRadius = UDim.new(0, 4)}),
+          UICorner = at("UICorner", {CornerRadius = UDim.new(0, 6)}),
           UIPadding = at("UIPadding", {
             PaddingLeft = UDim.new(0, 5),
             PaddingRight = UDim.new(0, 5),
@@ -17813,7 +17813,7 @@ do
         LayoutOrder = av
       }, {
         UIGradient = ar("UIGradient", {Color = aD}),
-        UICorner = ar("UICorner", {CornerRadius = UDim.new(0, 3)}),
+        UICorner = ar("UICorner", {CornerRadius = UDim.new(0, 5)}),
         UIStroke = ar("UIStroke", {
           Color = Color3.fromRGB(255, 255, 255),
           ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -17831,7 +17831,7 @@ do
           BorderSizePixel = 0,
           ZIndex = 2
         }, {
-          UICorner = ar("UICorner", {CornerRadius = UDim.new(0, 3)}),
+          UICorner = ar("UICorner", {CornerRadius = UDim.new(0, 5)}),
           UIGradient = ar("UIGradient", {Color = aE}),
           UIStroke = ar("UIStroke", {
             Color = Color3.fromRGB(255, 255, 255),
@@ -18417,7 +18417,7 @@ do
             aT(nil)
           end
         }, {
-          UICorner = au("UICorner", {CornerRadius = UDim.new(0, 6)}),
+          UICorner = au("UICorner", {CornerRadius = UDim.new(0, 8)}),
           UIStroke = au("UIStroke", {Color = a_, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
           AxisLeft = au("TextLabel", {
             BackgroundTransparency = 1,
@@ -18730,7 +18730,7 @@ do
         [aa.Event.MouseButton1Click] = aG
       }, {
         UIStroke = aq("UIStroke", {Color = aA.binding, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
-        UICorner = aq("UICorner", {CornerRadius = UDim.new(0, 3)}),
+        UICorner = aq("UICorner", {CornerRadius = UDim.new(0, 5)}),
         UIPadding = aq("UIPadding", {
           PaddingLeft = UDim.new(0, 6),
           PaddingRight = UDim.new(0, 6),
@@ -19043,7 +19043,7 @@ do
           AnchorPoint = Vector2.new(0.5, 0.5),
           Position = UDim2.fromScale(0.5, 0.5)
         }),
-        UICorner = aj("UICorner", {CornerRadius = UDim.new(0, 3)}),
+        UICorner = aj("UICorner", {CornerRadius = UDim.new(0, 5)}),
         UIStroke = aj("UIStroke", {Color = aq.binding, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1})
       })
     end
@@ -19221,7 +19221,7 @@ do
         end
       end, {aS, aT})
       local E = {
-        UICorner = au("UICorner", {CornerRadius = UDim.new(0, 3)}),
+        UICorner = au("UICorner", {CornerRadius = UDim.new(0, 5)}),
         UIPadding = au("UIPadding", {PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 6)}),
         Indicator = au("Frame", {
           BackgroundColor3 = a_,
@@ -19758,7 +19758,7 @@ do
           LayoutOrder = 1,
           ClipsDescendants = true
         }, {
-          UICorner = au("UICorner", {CornerRadius = UDim.new(0, 6)}),
+          UICorner = au("UICorner", {CornerRadius = UDim.new(0, 8)}),
           UIStroke = au("UIStroke", {Color = a0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
           Search = S,
           Divider = T,
@@ -20109,7 +20109,7 @@ do
         [ab.Event.MouseLeave] = a5,
         [ab.Event.MouseButton1Down] = a3
       }, {
-        UICorner = at("UICorner", {CornerRadius = UDim.new(0, 3)}),
+        UICorner = at("UICorner", {CornerRadius = UDim.new(0, 5)}),
         UIStroke = at("UIStroke", {
           Color = aN,
           ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -20250,7 +20250,7 @@ do
           Size = UDim2.new(1, 0, 0, aL * 22 + 8),
           ClipsDescendants = true
         }, {
-          UICorner = at("UICorner", {CornerRadius = UDim.new(0, 6)}),
+          UICorner = at("UICorner", {CornerRadius = UDim.new(0, 8)}),
           UIStroke = at("UIStroke", {Color = aJ, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
           UIPadding = at("UIPadding", {PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}),
           Rows = at("Frame", {BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 1, 0)}, aU)
@@ -20424,7 +20424,7 @@ do
         aU()
         aW.current:Click()
       end, {aU}), {
-        UICorner = aq("UICorner", {CornerRadius = UDim.new(0, 5)}),
+        UICorner = aq("UICorner", {CornerRadius = UDim.new(0, 7)}),
         UIStroke = aq("UIStroke", {Color = aV, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
         UIPadding = aq("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}),
         UIFlexItem = aq("UIFlexItem", {FlexMode = Enum.UIFlexMode.Fill, ItemLineAlignment = Enum.ItemLineAlignment.Stretch}),
@@ -20691,7 +20691,7 @@ do
           av._state(nil)
         end
       }, {
-        UICorner = aq("UICorner", {CornerRadius = UDim.new(0, 4)}),
+        UICorner = aq("UICorner", {CornerRadius = UDim.new(0, 6)}),
         UIStroke = aq("UIStroke", {Color = aB.binding, Thickness = aU, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
       })
     end
@@ -20847,7 +20847,7 @@ do
           AnchorPoint = Vector2.new(0.5, 0.5),
           Position = UDim2.fromScale(0.5, 0.5)
         }),
-        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 4)}),
+        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 6)}),
         UIStroke = ag("UIStroke", {Color = an.binding, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1})
       })
     end
@@ -21545,7 +21545,7 @@ do
           if aF then aE.OnClick() end
         end
       }, {
-        UICorner = ar("UICorner", {CornerRadius = UDim.new(0, 4)}),
+        UICorner = ar("UICorner", {CornerRadius = UDim.new(0, 6)}),
         UIStroke = ar("UIStroke", {
           Color = aM,
           Thickness = 1,
@@ -22005,7 +22005,7 @@ do
         LayoutOrder = 1,
         ClipsDescendants = true
       }, {
-        UICorner = ar("UICorner", {CornerRadius = UDim.new(0, 6)}),
+        UICorner = ar("UICorner", {CornerRadius = UDim.new(0, 8)}),
         UIStroke = ar("UIStroke", {Color = b, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
         SearchBar = U,
         SearchDivider = V,
@@ -22364,7 +22364,7 @@ do
         av:setGoal(as and 1 or 0)
       end, {as})
       local aw, ax = aq.Action.icon, {
-        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 3)}),
+        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 5)}),
         UIStroke = ag("UIStroke", {
           Color = au:map(function(ax)
             return ar.fieldStroke:Lerp(ar.accent, ax * 0.6)
@@ -22564,7 +22564,7 @@ do
         BorderSizePixel = 0,
         ZIndex = 2
       }, {
-        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 4)}),
+        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 6)}),
         UIStroke = ag("UIStroke", {
           Color = aw,
           Transparency = 0.5,
@@ -22631,7 +22631,7 @@ do
         BorderSizePixel = 0,
         LayoutOrder = aq.LayoutOrder
       }, {
-        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 4)}),
+        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 6)}),
         UIStroke = ag("UIStroke", {Color = au.panelStroke, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
         UIPadding = ag("UIPadding", {
           PaddingTop = UDim.new(0, 9),
@@ -22724,7 +22724,7 @@ do
         end,
         [aa.Event.MouseButton1Click] = aq.OnClick
       }, {
-        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 3)}),
+        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 5)}),
         UIStroke = ag("UIStroke", {
           Color = at:map(function(ay)
             return aq.SurfaceStroke:Lerp(aq.AccentStrong, ay)
@@ -22830,7 +22830,7 @@ do
     local aa, ab, ac, ad, ae, af = a.f(), a.e(), a.H(), a.S(), a.ae(), a.ah()
     local ag, ah, ai, aj, ak, al, am = aa.createElement, aa.useRef, aa.useEffect, aa.useMemo, aa.useCallback, ab.useAtom, ac.colors.window.element
     local function buildGrid(at)
-      local au = {UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 4)})}
+      local au = {UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 6)})}
       for av = 1, 30 do
         au[string.format("VLine_%s", tostring(av))] = ag("Frame", {
           Size = UDim2.new(0, 1, 1, 0),
@@ -22934,7 +22934,7 @@ do
           ZIndex = 1,
           ref = aG
         }, {
-          UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 4)}),
+          UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 6)}),
           Camera = ag("Camera", {FieldOfView = 50, ref = aH}),
           World = ag("WorldModel", {ref = aI})
         }),
@@ -22971,7 +22971,7 @@ do
           [aa.Event.MouseLeave] = aE,
           [aa.Event.MouseButton1Click] = aC
         }, {
-          UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 4)}),
+          UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 6)}),
           UIStroke = ag("UIStroke", {Color = aA.binding, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
           Icon = ag("ImageLabel", {
             BackgroundTransparency = 1,
@@ -23073,7 +23073,7 @@ do
           if aw then aw:Open(ag.getPosition()) end
         end
       }, {
-        UICorner = ai("UICorner", {CornerRadius = UDim.new(0, 3)}),
+        UICorner = ai("UICorner", {CornerRadius = UDim.new(0, 5)}),
         UIStroke = ai("UIStroke", {
           Color = aF:map(function(aL)
             return at.SurfaceStroke:Lerp(at.AccentStrong, aL)
@@ -23475,7 +23475,7 @@ do
         Position = aD and UDim2.fromOffset(12, 0) or nil,
         Size = aD and UDim2.new(1, -12, 1, 0) or UDim2.new(1, 0, 0, a_)
       }, {
-        UICorner = as("UICorner", {CornerRadius = UDim.new(0, 6)}),
+        UICorner = as("UICorner", {CornerRadius = UDim.new(0, 8)}),
         UIStroke = as("UIStroke", {
           Color = aE,
           ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -25335,7 +25335,7 @@ do
     end
     local aI, aJ, aK, aL = Vector2.new(1, 0), Vector2.new(0, 1), UDim2.fromScale(1, 1), Vector2.new(1.3, 1.5)
     UDim.new(0, 0)
-    local aN, aO, aP, aQ, aR, aS, aT, aU, aV, aW, aX = UDim.new(0, 1), UDim.new(0, 12), UDim.new(0, 8), UDim.new(0, 10), UDim.new(0, 6), UDim2.new(0, 0, 1, 0), UDim2.new(1, 0, 0, 3), UDim2.fromOffset(20, 20), UDim2.new(1, 0, 0, 0), UDim2.new(1, 0, 0, 0), UDim2.fromOffset(240, 0)
+    local aN, aO, aP, aQ, aR, aS, aT, aU, aV, aW, aX = UDim.new(0, 2), UDim.new(0, 14), UDim.new(0, 10), UDim.new(0, 12), UDim.new(0, 10), UDim2.new(0, 0, 1, 0), UDim2.new(1, 0, 0, 3), UDim2.fromOffset(22, 22), UDim2.new(1, 0, 0, 0), UDim2.new(1, 0, 0, 0), UDim2.fromOffset(264, 0)
     local function visToOpaque(aY)
       return 1 - aY
     end
@@ -25399,8 +25399,8 @@ do
       local m, n, o, p, q, r, s, t, u, v, w = aZ.timer and k or i, ap(function()
         return ab.joinBindings({e, g}):map(function(n)
           local o, p = n[1], n[2]
-          local q = (1 - p) * 24
-          return UDim2.new(1, -10 + q, 0, o)
+          local q = (1 - p) * 40
+          return UDim2.new(1, -14 + q, 0, o)
         end)
       end, {e, g}), ap(function()
         return g:map(function(o)
@@ -73042,7 +73042,7 @@ do
       end
       local frameN = 0
       local panels, panelSig = {}, ""
-      local NPAN = 40
+      local NPAN = 30
       local function seqFor(A, B, Cc)
         return ColorSequence.new({
           ColorSequenceKeypoint.new(0, Cc:Lerp(A, 0.35)),
@@ -73062,8 +73062,19 @@ do
           NumberSequenceKeypoint.new(1, 1)
         })
       end
+      local NS = 13
+      local function stripProfile()
+        return NumberSequence.new({
+          NumberSequenceKeypoint.new(0, 1),
+          NumberSequenceKeypoint.new(0.3, 0.82),
+          NumberSequenceKeypoint.new(0.62, 0.45),
+          NumberSequenceKeypoint.new(0.9, 0.14),
+          NumberSequenceKeypoint.new(0.97, 0.06),
+          NumberSequenceKeypoint.new(1, 0.4)
+        })
+      end
       for i = 1, NPAN do
-        local idx = mkSeg(120, 340)
+        local idx = mkSeg(120, 300)
         local part = aPl[idx]
         part.Material = Enum.Material.SmoothPlastic
         part.Transparency = 1
@@ -73076,41 +73087,39 @@ do
         sg.AlwaysOnTop = false
         pcall(function() sg.MaxDistance = 1e6 end)
         sg.Parent = part
-        local layers = {}
-        for L = 1, 2 do
-          local img = Instance.new("ImageLabel")
-          img.BackgroundTransparency = 1
-          img.AnchorPoint = Vector2.new(0.5, 0.5)
-          img.Position = UDim2.fromScale(0.5, 0.5)
-          img.Size = UDim2.fromScale(L == 1 and 1 or 0.7, L == 1 and 1 or 1.05)
-          img.Image = "rbxasset://textures/particles/smoke_main.dds"
-          img.ImageTransparency = 0.3
-          img.ScaleType = Enum.ScaleType.Stretch
-          img.Parent = sg
+        local haze = Instance.new("ImageLabel")
+        haze.BackgroundTransparency = 1
+        haze.AnchorPoint = Vector2.new(0.5, 1)
+        haze.Position = UDim2.fromScale(0.5, 0.97)
+        haze.Size = UDim2.fromScale(0.9, 0.8)
+        haze.Image = "rbxasset://textures/particles/smoke_main.dds"
+        haze.ImageTransparency = 0.8
+        haze.ScaleType = Enum.ScaleType.Stretch
+        haze.Parent = sg
+        local hgr = Instance.new("UIGradient")
+        hgr.Rotation = 90
+        hgr.Transparency = profile()
+        hgr.Parent = haze
+        local strips = {}
+        for K = 1, NS do
+          local x = (K - 0.5) / NS + rnd(-0.03, 0.03)
+          local f = Instance.new("Frame")
+          f.BorderSizePixel = 0
+          f.BackgroundColor3 = Color3.new(1, 1, 1)
+          f.AnchorPoint = Vector2.new(0.5, 1)
+          local h = rnd(0.5, 1.0)
+          local bot = rnd(0.9, 0.98)
+          f.Position = UDim2.fromScale(x, bot)
+          f.Size = UDim2.fromScale(rnd(0.035, 0.11), h)
+          f.BackgroundTransparency = 0.5
+          f.Parent = sg
           local gr = Instance.new("UIGradient")
           gr.Rotation = 90
-          gr.Transparency = profile()
-          gr.Parent = img
-          layers[L] = {img = img, gr = gr}
+          gr.Transparency = stripProfile()
+          gr.Parent = f
+          strips[K] = {f = f, gr = gr, x = x, env = math.sin(math.pi * math.clamp(x, 0.02, 0.98)) ^ 0.7, sp = rnd(0.3, 1.4), ph = rnd(0, 6.28), bot = bot}
         end
-        local streaks = {}
-        for K = 1, 3 do
-          local img = Instance.new("ImageLabel")
-          img.BackgroundTransparency = 1
-          img.AnchorPoint = Vector2.new(0.5, 0.5)
-          local xs = rnd(0.25, 0.75)
-          img.Position = UDim2.fromScale(xs, 0.5)
-          img.Size = UDim2.fromScale(rnd(0.05, 0.1), rnd(0.55, 0.9))
-          img.Image = "rbxasset://textures/particles/smoke_main.dds"
-          img.ImageTransparency = 0.5
-          img.Parent = sg
-          local gr = Instance.new("UIGradient")
-          gr.Rotation = 90
-          gr.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.7), NumberSequenceKeypoint.new(0.8, 0.1), NumberSequenceKeypoint.new(1, 0.9)})
-          gr.Parent = img
-          streaks[K] = {img = img, gr = gr, x = xs, sp = rnd(0.4, 1.3), ph = rnd(0, 6.28)}
-        end
-        panels[i] = {idx = idx, az = (i / NPAN - 0.5) * math.rad(290), ph = rnd(0, 6.28), layers = layers, streaks = streaks, R = 400 + rnd(-30, 50)}
+        panels[i] = {idx = idx, az = (i / NPAN - 0.5) * math.rad(290), ph = rnd(0, 6.28), haze = haze, hgr = hgr, strips = strips, R = 410 + rnd(-8, 8)}
       end
       local stars = {}
       local function addStar(dir, size, col, sp)
@@ -73250,28 +73259,28 @@ do
           if recolor then panelSig = sig end
           local seq = recolor and seqFor(green, teal, violet) or nil
           for i, pn in ipairs(panels) do
-            local az = pn.az + math.sin(t * 0.06 + pn.ph) * 0.05
-            local R = pn.R + math.sin(t * 0.21 + pn.ph) * 25
-            local sway = math.sin(t * 0.32 + pn.az * 6 + pn.ph) * 45
+            local az = pn.az
+            local R = pn.R + math.sin(az * 3 + t * 0.12) * 18
+            local sway = math.sin(az * 2.2 + t * 0.22) * 40 + math.sin(az * 5.1 - t * 0.31) * 16
             local side = Vector3.new(math.cos(az), 0, math.sin(az))
-            local pos = C + Vector3.new(math.sin(az) * R, 0, -math.cos(az) * R) + side * sway + Vector3.new(0, 215 + math.sin(t * 0.28 + i * 0.5) * 24, 0)
-            aCl[pn.idx] = CFrame.lookAt(pos, Vector3.new(C.X, pos.Y, C.Z)) * CFrame.Angles(0, 0, math.sin(t * 0.17 + pn.ph) * 0.07)
-            local wave = 0.5 + 0.5 * math.sin(pn.az * 4.5 - travel * 2.2)
-            local wave2 = 0.5 + 0.5 * math.sin(pn.az * 2.3 + travel * 1.3 + pn.ph)
-            local l1, l2 = pn.layers[1], pn.layers[2]
-            l1.img.ImageTransparency = 0.42 - 0.3 * wave
-            l2.img.ImageTransparency = 0.55 - 0.35 * wave2
-            l2.img.Position = UDim2.fromScale(0.5 + math.sin(t * 0.4 + pn.ph) * 0.14, 0.5 + math.sin(t * 0.23 + pn.ph) * 0.03)
-            l2.gr.Offset = Vector2.new(0, math.sin(t * 0.3 + pn.ph) * 0.08)
-            for _, st in ipairs(pn.streaks) do
-              local fl = 0.5 + 0.5 * math.noise(t * st.sp, st.ph * 7, i * 0.3)
-              st.img.ImageTransparency = 0.82 - 0.62 * fl * (0.4 + 0.6 * wave)
-              st.img.Position = UDim2.fromScale(st.x + math.sin(t * 0.3 * st.sp + st.ph) * 0.06, 0.5)
-              if seq then st.gr.Color = seq end
+            local yb = 232 + math.sin(az * 2.1 + t * 0.15) * 26 + math.sin(az * 5 - t * 0.3) * 14
+            local pos = C + Vector3.new(math.sin(az) * R, 0, -math.cos(az) * R) + side * sway + Vector3.new(0, yb, 0)
+            local yaw = math.cos(az * 2.2 + t * 0.22) * 0.18
+            aCl[pn.idx] = CFrame.lookAt(pos, Vector3.new(C.X, pos.Y, C.Z)) * CFrame.Angles(0, yaw, 0)
+            if (i + frameN) % 2 == 0 then
+              local wave = 0.5 + 0.5 * math.sin(pn.az * 3.5 - travel * 2.2)
+              local bright = 0.25 + 0.75 * wave
+              pn.haze.ImageTransparency = 0.9 - 0.2 * bright
+              for _, st in ipairs(pn.strips) do
+                local fl = 0.5 + 0.5 * math.noise(t * st.sp, st.ph * 7, i * 0.3)
+                local a1 = st.env * (0.15 + 0.85 * fl) * bright
+                st.f.BackgroundTransparency = 1 - 0.85 * math.clamp(a1, 0, 1)
+                st.f.Position = UDim2.fromScale(st.x + math.sin(t * 0.25 * st.sp + st.ph) * 0.025, st.bot + math.sin(t * 0.4 + st.ph) * 0.015)
+              end
             end
             if seq then
-              l1.gr.Color = seq
-              l2.gr.Color = seq
+              pn.hgr.Color = seq
+              for _, st in ipairs(pn.strips) do st.gr.Color = seq end
             end
           end
           pcall(Workspace.BulkMoveTo, Workspace, aPl, aCl, Enum.BulkMoveMode.FireCFrameChanged)
