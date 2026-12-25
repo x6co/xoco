@@ -3,15 +3,23 @@ do
     local genv = getgenv()
     local prev = genv.__xoco_cleanup
     genv.__xoco_cleanup = nil
-    if type(prev) == "function" then pcall(prev) end
+    local ranFn
+    if type(prev) == "function" then
+      ranFn = prev
+      pcall(prev)
+    end
     if getreg then
       local reg = getreg()
       local u = reg[game.JobId]
       if type(u) == "function" then
         reg[game.JobId] = nil
-        pcall(u)
+        if u ~= ranFn then pcall(u) end
       end
     end
+    pcall(function()
+      local uis = game:GetService("UserInputService")
+      uis.MouseIconEnabled = true
+    end)
     local old = genv.__xoco_dual
     if old and old.hideAll then pcall(old.hideAll) end
     local roots = {}
@@ -30,33 +38,14 @@ do
     for _, k in ipairs({"__xoco_rage", "__xoco_rageToggle", "__xoco_game"}) do genv[k] = nil end
     if getconnections then
       local rs = game:GetService("RunService")
-      local uis = game:GetService("UserInputService")
-      local sigs = {rs.RenderStepped, rs.Heartbeat, rs.Stepped, uis.InputBegan, uis.InputEnded, uis.InputChanged}
+      local sigs = {rs.RenderStepped, rs.Heartbeat, rs.Stepped}
+      local marks = {__xoco_cleanup = true, __xoco_rage = true, __xoco_game = true, __xoco_dual = true, __xoco_rageToggle = true, xocoFov = true, xocoCursor = true, xocoFx = true}
       local function mine(f)
         if type(f) ~= "function" then return false end
         local ok, consts = pcall(debug.getconstants, f)
         if ok and type(consts) == "table" then
           for _, c in pairs(consts) do
-            if type(c) == "string" then
-              local l = string.lower(c)
-              if string.find(l, "xoco", 1, true) or string.find(l, "limerence", 1, true) then return true end
-            end
-          end
-        end
-        local ok2, ups = pcall(debug.getupvalues, f)
-        if ok2 and type(ups) == "table" then
-          for _, u in pairs(ups) do
-            if type(u) == "function" then
-              local ok3, c2 = pcall(debug.getconstants, u)
-              if ok3 and type(c2) == "table" then
-                for _, c in pairs(c2) do
-                  if type(c) == "string" then
-                    local l = string.lower(c)
-                    if string.find(l, "xoco", 1, true) or string.find(l, "limerence", 1, true) then return true end
-                  end
-                end
-              end
-            end
+            if type(c) == "string" and marks[c] then return true end
           end
         end
         return false
@@ -26213,12 +26202,6 @@ do
       curGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
       curGui.Enabled = false
       curGui.Parent = cloneref(gethui())
-      local curModal = Instance.new("TextButton")
-      curModal.Text = ""
-      curModal.Modal = true
-      curModal.BackgroundTransparency = 1
-      curModal.Size = UDim2.fromOffset(0, 0)
-      curModal.Parent = curGui
       local curRoot = Instance.new("Frame")
       curRoot.BackgroundTransparency = 1
       curRoot.Size = UDim2.fromOffset(0, 0)
@@ -26285,9 +26268,6 @@ do
           curConn = __S.RunService.RenderStepped:Connect(function()
             local m = __S.UserInputService:GetMouseLocation()
             curRoot.Position = UDim2.fromOffset(m.X, m.Y)
-            if __S.UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
-              __S.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-            end
             if __S.UserInputService.MouseIconEnabled then __S.UserInputService.MouseIconEnabled = false end
           end)
         end
