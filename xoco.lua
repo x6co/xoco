@@ -215,6 +215,25 @@ local function ensureSkel(d)
 		d.all[#d.all + 1] = o d.all[#d.all + 1] = f
 	end
 end
+local EDGES = {}
+do
+	local function idx(x, y, z) return ((x + 1) / 2) * 4 + ((y + 1) / 2) * 2 + ((z + 1) / 2) + 1 end
+	for x = -1, 1, 2 do for y = -1, 1, 2 do for z = -1, 1, 2 do
+		if x == -1 then EDGES[#EDGES + 1] = {idx(x, y, z), idx(1, y, z)} end
+		if y == -1 then EDGES[#EDGES + 1] = {idx(x, y, z), idx(x, 1, z)} end
+		if z == -1 then EDGES[#EDGES + 1] = {idx(x, y, z), idx(x, y, 1)} end
+	end end end
+end
+local function ensureBox3(d)
+	if d.b3 then return end
+	d.b3 = {}
+	local gui = d.parentGui or getGui()
+	for i = 1, 12 do
+		local f = Instance.new("Frame") f.BorderSizePixel = 0 f.Visible = false f.AnchorPoint = Vector2.new(0.5, 0.5) f.ZIndex = 2 f.Parent = gui
+		d.b3[i] = f
+		d.all[#d.all + 1] = f
+	end
+end
 local function tri(a, b, c, t)
 	if not a then return b or c end
 	b = b or a c = c or b
@@ -236,6 +255,7 @@ local function hideSet(d)
 	d.TargetHolder.Visible = false
 	d.tr.Visible = false d.tr_o.Visible = false
 	for i = 1, #d.skel do d.skel[i].Visible = false d.skel_o[i].Visible = false end
+	if d.b3 then for _, f in ipairs(d.b3) do f.Visible = false end end
 end
 local function killSet(d)
 	if not d then return end
@@ -491,8 +511,37 @@ local function drawInfo(d, I, now)
 		d.hpShown = (d.hpShown or frac) + (frac - (d.hpShown or frac)) * 0.18
 		frac = d.hpShown
 	end
+	local is3d = E.box and E.box_type == "3D"
+	local saveBox = E.box
+	if is3d then E.box = false end
 	renderSet(d, { minX = minX, minY = minY, BW = BW, BH = BH, frac = frac, hp = hp, mx = mx, boxA = E.box_color_a, boxB = E.box_color_b,
 		name = I.name, userName = I.userName, dist = I.dist or 0, weapon = nil, flagValue = function() return nil end }, now)
+	E.box = saveBox
+	if is3d then
+		ensureBox3(d)
+		local okb, bcf, bsz = pcall(function() return char:GetBoundingBox() end)
+		local pts, okAll = {}, okb
+		if okb then
+			local h = bsz / 2
+			for x = -1, 1, 2 do for y = -1, 1, 2 do for z = -1, 1, 2 do
+				local sp = proj(bcf * Vector3.new(h.X * x, h.Y * y, h.Z * z))
+				pts[#pts + 1] = Vector2.new(sp.X, sp.Y)
+				if sp.Z <= 0 then okAll = false end
+			end end end
+		end
+		for i, e in ipairs(EDGES) do
+			local f = d.b3[i]
+			if okAll then
+				local p1, p2 = pts[e[1]], pts[e[2]]
+				local ty = math.clamp(((p1.Y + p2.Y) / 2 - minY) / math.max(BH, 1), 0, 1)
+				setLine(f, p1, p2, 1, tri(E.box_color_a, E.box_color_b, E.box_color_c, ty), E.box_transparency_a)
+			else
+				f.Visible = false
+			end
+		end
+	elseif d.b3 then
+		for _, f in ipairs(d.b3) do f.Visible = false end
+	end
 	d.tr.Visible, d.tr_o.Visible = false, false
 	if E.skeleton then ensureSkel(d) end
 	for i, pair in ipairs(SKEL) do
@@ -531,7 +580,8 @@ function sync(s, peek)
 	E.enabled = true
 	if b then
 		E.box = peekv(b.enabled, peek) == true
-		E.box_type = peekv(b.mode, peek) == "Corner" and "Corners" or "Full"
+		local bm = peekv(b.mode, peek)
+		E.box_type = bm == "Corner" and "Corners" or bm == "3D" and "3D" or "Full"
 		local ca, ta = snap(b.color)
 		local cb, tb = snap(b.colorB)
 		E.box_color_a = ca or E.box_color_a
@@ -16839,13 +16889,24 @@ do
               lbl = e._lbl
               local r = e.submenuElement
               local colors, others = {}, {}
+              if not e._xcDone then
+                e._xcDone = true
+                e._xc = {}
+                local okx, exs = pcall(pk, q._extras)
+                if okx and type(exs) == "table" then
+                  for _, ex in pairs(exs) do
+                    if ex.GetColor then e._xc[#e._xc + 1] = ex end
+                  end
+                end
+                if #e._xc > 0 then pcall(q._extras, {}) end
+              end
               local function walk(list)
                 for _, c in pairs(list) do
                   local okl, t = pcall(pk, c._text)
                   t = okl and type(t) == "string" and string.lower(t) or ""
                   if c._inline and c._elements then
                     walk(pk(c._elements))
-                  elseif c._min ~= nil and c._max ~= nil or string.find(t, "outline", 1, true) or string.find(t, "length", 1, true) or string.find(t, "background", 1, true) then
+                  elseif c._step ~= nil or string.find(t, "outline", 1, true) or string.find(t, "length", 1, true) or string.find(t, "background", 1, true) then
                     c._forceHidden = true
                     if c.SetVisible then pcall(c.SetVisible, c, false) end
                   elseif c.GetColor then
@@ -16858,6 +16919,10 @@ do
               if r and r._elements then
                 walk(pk(r._elements))
               end
+              if e._xc then
+                for i = #e._xc, 1, -1 do table.insert(colors, 1, e._xc[i]) end
+              end
+              while #colors > 3 do table.remove(colors) end
               if q.SetVisible then pcall(q.SetVisible, q, true) end
               for _, c in ipairs(colors) do pcall(c._text, "") end
               local rowBind, rowSet = a.f().createBinding(true)
@@ -38861,7 +38926,7 @@ do
     a.dr()
     local ae, af, ag, ah, ai, aj, ak, al = a.du(), a.dw(), a.dy(), ab.createElement, ac.useAtom, aa.peek, aa.subscribe, ab.joinBindings
     local am, an, ao, ap, aq = ae.createBindable, ae.fadedTransparency, UDim2.new(), UDim2.fromScale(1, 1), identifyexecutor() ~= "Volt"
-    local ar, aA, aB, aC, aD = aq and {"Normal", "Corner"} or {"Normal"}, UDim2.fromOffset(2, 2), Vector2.new(2, 2), Vector2.zero, {}
+    local ar, aA, aB, aC, aD = {"Normal", "Corner", "3D"}, UDim2.fromOffset(2, 2), Vector2.new(2, 2), Vector2.zero, {}
     do
       local aE = 500
       for aF = 1, 256 do
@@ -38892,7 +38957,7 @@ do
       aM:Colorpicker("colorB", "Color B", Color3.fromRGB(0, 0, 0), 0):SetTip({title = "Color B", body = "Gradient middle color of the box."})
       aM:Colorpicker("colorC", "Color C", Color3.fromRGB(0, 0, 0), 0):SetTip({title = "Color C", body = "Gradient end color of the box."})
       af.Register({id = "box", label = "Box", default = aF, transparency = 0})
-      aM:Dropdown("mode", "Mode", ar, "Normal"):SetTip({title = "Mode", body = "Full box or only the corners."})
+      aM:Dropdown("mode", "Mode", ar, "Normal"):SetTip({title = "Mode", body = "Full box, only the corners, or a 3D box."})
       aM:Toggle("outline", "Outline", true):SetTip({title = "Outline", body = "Draws a separate outline around the box edges."})
       local aN = aM:OnKey("outline")
       aN:Colorpicker("outlineColor", "Outline Color", aG, 0)
@@ -42280,7 +42345,7 @@ do
         })
         local n = {}
         for o, p in pairs(a5) do
-          if not ({box = true, healthbar = true, name = true, healthText = true, skeleton = true, visibleChams = true})[p.id] then
+          if not ({box = true, healthbar = true, name = true, healthText = true, skeleton = true, visibleChams = true, level = true, rank = true})[p.id] then
             local hs = a1._settings[p.id]
             local hq = hs and hs.enabled
             if hq then
