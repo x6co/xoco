@@ -26171,56 +26171,28 @@ do
       local curRoot = Instance.new("Frame")
       curRoot.BackgroundTransparency = 1
       curRoot.Size = UDim2.fromOffset(0, 0)
-      curRoot.AnchorPoint = Vector2.new(0, 0)
-      curRoot.Rotation = -28
       curRoot.ZIndex = 1000
       curRoot.Parent = curGui
       local curFills = {}
-      local HEAD, SCALE = 22, 1.0
-      local function slice(i, grow, color, z)
-        local w = math.floor(i * 0.55) + 1 + grow * 2
+      local rects = {}
+      for i = 0, 15 do
+        rects[#rects + 1] = {0, i, math.floor(i * 0.62) + 1, 1}
+      end
+      for j = 0, 6 do
+        rects[#rects + 1] = {3 + math.floor(j * 0.7), 11 + j, 4, 1}
+      end
+      local function rect(x, y, w, h, color, z, grow)
         local f = Instance.new("Frame")
         f.BorderSizePixel = 0
         f.BackgroundColor3 = color
-        f.AnchorPoint = Vector2.new(0.5, 0)
-        f.Position = UDim2.fromOffset(0, i - grow)
-        f.Size = UDim2.fromOffset(w, 1 + grow * 2)
+        f.Position = UDim2.fromOffset(x - grow, y - grow)
+        f.Size = UDim2.fromOffset(w + grow * 2, h + grow * 2)
         f.ZIndex = z
         f.Parent = curRoot
         return f
       end
-      for i = 0, HEAD do slice(i, 1, Color3.new(0, 0, 0), 1000) end
-      for i = 0, 8 do
-        local f = Instance.new("Frame")
-        f.BorderSizePixel = 0
-        f.BackgroundColor3 = Color3.new(0, 0, 0)
-        f.AnchorPoint = Vector2.new(0.5, 0)
-        f.Position = UDim2.fromOffset(0, HEAD - 1 + i)
-        f.Size = UDim2.fromOffset(8, 1)
-        f.ZIndex = 1000
-        f.Parent = curRoot
-      end
-      for i = 0, HEAD do curFills[#curFills + 1] = slice(i, 0, Color3.new(1, 1, 1), 1001) end
-      for i = 0, 7 do
-        local f = Instance.new("Frame")
-        f.BorderSizePixel = 0
-        f.AnchorPoint = Vector2.new(0.5, 0)
-        f.Position = UDim2.fromOffset(0, HEAD - 1 + i)
-        f.Size = UDim2.fromOffset(6, 1)
-        f.ZIndex = 1001
-        f.Parent = curRoot
-        curFills[#curFills + 1] = f
-      end
-      for i = 0, 1 do
-        local f = Instance.new("Frame")
-        f.BorderSizePixel = 0
-        f.AnchorPoint = Vector2.new(0.5, 0)
-        f.Position = UDim2.fromOffset(0, HEAD + 7 + i)
-        f.Size = UDim2.fromOffset(8, 1)
-        f.ZIndex = 1000
-        f.BackgroundColor3 = Color3.new(0, 0, 0)
-        f.Parent = curRoot
-      end
+      for _, r in ipairs(rects) do rect(r[1], r[2], r[3], r[4], Color3.new(0, 0, 0), 1000, 1) end
+      for _, r in ipairs(rects) do curFills[#curFills + 1] = rect(r[1], r[2], r[3], r[4], Color3.new(1, 1, 1), 1001, 0) end
       local function paintCursor()
         local ok, col = pcall(function() return a.H().colors.window.element.accent end)
         local c = Color3.fromRGB(110, 190, 255)
@@ -57187,11 +57159,8 @@ do
         ensureAiming(a0)
         local a7, a8 = a2, a1
         do
-          local wn = a0.Name
-          if wn == "Shotgun" or wn == "Shorty" or wn == "Flamethrower" then
-            local body = ar(a8.parts).HitboxBody
-            if body then a7 = body end
-          end
+          local hh = ar(a8.parts).HitboxHead
+          if hh then a7 = hh end
         end
         local a9 = (ar(a8.hrp))
         ao.setTarget(ar(a8.parts).HitboxHead)
