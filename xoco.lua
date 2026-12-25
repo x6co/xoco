@@ -57618,7 +57618,7 @@ do
       local RC = getgenv().__xoco_rage or {}
       local now = os.clock()
       local c = aV._wallCache
-      if c and now - c.t < 0.12 and (P - c.P).Magnitude < 2.5 and c.char == targetChar then return c.p2, c.orig end
+      if c and now - c.t < 0.12 and (P - c.P).Magnitude < 2.5 and c.char == targetChar then return c.p2, c.orig, c.rot end
       local range = RC.wallRange or 150
       local stick, hgt = RC.wallStick or -1, RC.wallHeight or -1
       local filt = {at.Character, targetChar}
@@ -57632,46 +57632,86 @@ do
       local inc = RaycastParams.new()
       inc.FilterType = Enum.RaycastFilterType.Include
       local best, bestScore
+      local BMIN, BMAX = Vector3.new(-1.25, -3.25, -0.95), Vector3.new(1.25, 2.85, 0.95)
+      local function consider(o, dir, horiz)
+        local hit = workspace:Raycast(o, dir * range, rp)
+        if not hit then return end
+        local part = hit.Instance
+        if not (part.CanCollide and part.Transparency < 1) then return end
+        if stick < 0 and part:IsA("Part") and part.Shape == Enum.PartType.Block then
+          local lookDir = Vector3.new(-dir.X, 0, -dir.Z)
+          if lookDir.Magnitude < 0.05 then lookDir = Vector3.new(P.X - hit.Position.X, 0, P.Z - hit.Position.Z) end
+          if lookDir.Magnitude < 0.05 then lookDir = Vector3.zAxis end
+          local rot = CFrame.lookAt(Vector3.zero, lookDir.Unit)
+          if RC.wallFlip then rot = rot * CFrame.Angles(0, 0, math.pi) end
+          local cf = part.CFrame
+          local hs = part.Size * 0.5
+          local R = cf.Rotation:Inverse() * rot
+          local ctr, e = (BMIN + BMAX) * 0.5, (BMAX - BMIN) * 0.5
+          local cOff = R:VectorToWorldSpace(ctr)
+          local xv, yv, zv = R.XVector, R.YVector, R.ZVector
+          local ext = Vector3.new(
+            math.abs(xv.X) * e.X + math.abs(yv.X) * e.Y + math.abs(zv.X) * e.Z,
+            math.abs(xv.Y) * e.X + math.abs(yv.Y) * e.Y + math.abs(zv.Y) * e.Z,
+            math.abs(xv.Z) * e.X + math.abs(yv.Z) * e.Y + math.abs(zv.Z) * e.Z
+          )
+          local lo = Vector3.new(-hs.X + 0.1, -hs.Y + 0.1, -hs.Z + 0.1) - cOff + ext
+          local hi = Vector3.new(hs.X - 0.1, hs.Y - 0.1, hs.Z - 0.1) - cOff - ext
+          if hi.X < lo.X or hi.Y < lo.Y or hi.Z < lo.Z then return end
+          local D = hit.Position + dir * math.max(-stick, 0.8)
+          if horiz then D = Vector3.new(D.X, P.Y + hgt, D.Z) end
+          local loc = cf:PointToObjectSpace(D)
+          loc = Vector3.new(math.clamp(loc.X, lo.X, hi.X), math.clamp(loc.Y, lo.Y, hi.Y), math.clamp(loc.Z, lo.Z, hi.Z))
+          local spot = cf:PointToWorldSpace(loc)
+          local orig = hit.Position - dir * 0.15
+          if workspace:Raycast(orig, P - orig, rp) ~= nil then return end
+          local dist = (hit.Position - P).Magnitude
+          if not bestScore or dist < bestScore then
+            bestScore, best = dist, {spot, orig, rot}
+          end
+          return
+        end
+        local span = part.Size.Magnitude + 1
+        inc.FilterDescendantsInstances = {part}
+        local back = workspace:Raycast(hit.Position + dir * span, -dir * span, inc)
+        local thick = back and (back.Position - hit.Position):Dot(dir) or 0
+        if thick < 0.35 then return end
+        local dist = (hit.Position - P).Magnitude
+        local inside
+        if stick < 0 then
+          inside = hit.Position + dir * math.max(math.min(-stick, thick - 0.2), thick * 0.4)
+        else
+          inside = hit.Position - dir * stick
+        end
+        local spot = horiz and Vector3.new(inside.X, P.Y + hgt, inside.Z) or inside
+        local orig = hit.Position - dir * 0.15
+        if workspace:Raycast(orig, P - orig, rp) ~= nil then return end
+        local score = RC.wallFlip and -dist or dist
+        score = score - math.min(thick, 4) * 0.5
+        if not bestScore or score < bestScore then
+          bestScore, best = score, {spot, orig}
+        end
+      end
       local N = 32
       for _, dy in ipairs({0, 1.5, -1.5}) do
         for i = 0, N - 1 do
           local ang = i / N * math.pi * 2
-          local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
-          local o = P + Vector3.new(0, dy, 0)
-          local hit = workspace:Raycast(o, dir * range, rp)
-          if hit then
-            local part = hit.Instance
-            if part.CanCollide and part.Transparency < 1 then
-              local span = part.Size.Magnitude + 1
-              inc.FilterDescendantsInstances = {part}
-              local back = workspace:Raycast(hit.Position + dir * span, -dir * span, inc)
-              local thick = back and (back.Position - hit.Position):Dot(dir) or 0
-              if thick >= 1 then
-                local dist = (hit.Position - P).Magnitude
-                local inside
-                if stick < 0 then
-                  inside = hit.Position + dir * math.min(-stick, thick - 0.2)
-                else
-                  inside = hit.Position - dir * stick
-                end
-                local spot = Vector3.new(inside.X, P.Y + hgt, inside.Z)
-                local orig = hit.Position - dir * 0.15
-                local los = workspace:Raycast(orig, P - orig, rp)
-                if los == nil then
-                  local score = RC.wallFlip and -dist or dist
-                  score = score - math.min(thick, 4) * 0.5
-                  if not bestScore or score < bestScore then
-                    bestScore, best = score, {spot, orig}
-                  end
-                end
-              end
-            end
-          end
+          consider(P + Vector3.new(0, dy, 0), Vector3.new(math.cos(ang), 0, math.sin(ang)), true)
         end
       end
-      local p2, orig
+      if not best then
+        for _, pitch in ipairs({0.6, -0.6}) do
+          for i = 0, 15 do
+            local ang = i / 16 * math.pi * 2
+            consider(P, Vector3.new(math.cos(ang) * math.cos(pitch), math.sin(pitch), math.sin(ang) * math.cos(pitch)), false)
+          end
+        end
+        consider(P, Vector3.yAxis, false)
+        consider(P, -Vector3.yAxis, false)
+      end
+      local p2, orig, wrot
       if best then
-        p2, orig = best[1], best[2]
+        p2, orig, wrot = best[1], best[2], best[3]
       elseif RC.wallGlue ~= false then
         local cam = workspace.CurrentCamera
         local lv = cam and cam.CFrame.LookVector or Vector3.new(0, 0, 1)
@@ -57679,8 +57719,8 @@ do
         lv = lv.Magnitude > 0.01 and lv.Unit or Vector3.new(0, 0, 1)
         p2 = P - lv * 2
       end
-      aV._wallCache = {t = now, P = P, p2 = p2, orig = orig, char = targetChar}
-      return p2, orig
+      aV._wallCache = {t = now, P = P, p2 = p2, orig = orig, rot = wrot, char = targetChar}
+      return p2, orig, wrot
     end
     function aT._tick(aV, aW)
       local aX = aV._cache
@@ -57852,6 +57892,7 @@ do
                 p2 = P - lv * off
               end
             elseif mode == "In Wall" then
+              aV._wallRot = nil
               if RC.wallAI == true then
                 local WL = a.zWall()
                 WL.setTarget(a8)
@@ -57861,8 +57902,9 @@ do
                   aV._wallKey = key
                 end
               else
-                local wp, wo = aV:_wallSpot(P, ar(a8.character))
+                local wp, wo, wr = aV:_wallSpot(P, ar(a8.character))
                 if wp then p2, orig = wp, wo end
+                aV._wallRot = wr
               end
             end
             if not p2 then
@@ -57913,7 +57955,7 @@ do
               aV:_clearGlue()
               be = aR(aZ.Position)
             else
-              be = CFrame.new(p2) * CFrame.fromOrientation(math.rad(90), 0, 0)
+              be = CFrame.new(p2) * ((mode == "In Wall" and aV._wallRot) or CFrame.fromOrientation(math.rad(90), 0, 0))
               bc = orig or (p2 + (ar(ai.isCrouching) == true and Vector3.new(0, 0.25, 0) or Vector3.new(0, 1.75, 0)))
               aV._lastSpot = p2
             end
