@@ -26204,7 +26204,16 @@ do
       curGui.DisplayOrder = 2147483647
       curGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
       curGui.Enabled = false
+      pcall(function() curGui.Secure = true end)
       curGui.Parent = cloneref(gethui())
+      local curModal = Instance.new("TextButton")
+      curModal.BackgroundTransparency = 1
+      curModal.Text = ""
+      curModal.Size = UDim2.fromOffset(0, 0)
+      curModal.Modal = true
+      curModal.Active = false
+      curModal.ZIndex = 1
+      curModal.Parent = curGui
       local curRoot = Instance.new("Frame")
       curRoot.BackgroundTransparency = 1
       curRoot.Size = UDim2.fromOffset(0, 0)
@@ -26263,12 +26272,14 @@ do
       end
       paintCursor()
       pcall(function() au(a.H().colors.window.element.accent, paintCursor) end)
-      local curConn
+      local CUR_STEP = "xocoCursorStep"
+      pcall(function() __S.RunService:UnbindFromRenderStep(CUR_STEP) end)
       au(aq.isOpen, function(aA)
         curGui.Enabled = aA
-        if curConn then curConn:Disconnect() curConn = nil end
+        curModal.Modal = aA
+        pcall(function() __S.RunService:UnbindFromRenderStep(CUR_STEP) end)
         if aA then
-          curConn = __S.RunService.RenderStepped:Connect(function()
+          __S.RunService:BindToRenderStep(CUR_STEP, 2001, function()
             local m = __S.UserInputService:GetMouseLocation()
             curRoot.Position = UDim2.fromOffset(m.X, m.Y)
             if __S.UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
@@ -34974,13 +34985,16 @@ do
       end
       setstackhidden(aA.EquipSlot, true)
       function aA.QuickMelee()
-        local aC = ag.GetModule("MechanicsController")
-        local aD = aC and rawget(aC, "LocalFighter")
-        if not aD then return false end
+        local aD = aA.GetLocalFighter()
+        if not aD or type(aD.QuickAttack) ~= "function" then
+          local aC = ag.GetModule("MechanicsController")
+          aD = aC and rawget(aC, "LocalFighter")
+        end
+        if not aD or type(aD.QuickAttack) ~= "function" then return false end
         setthreadidentity(2)
-        aD:QuickAttack("Melee")
+        local aE = pcall(aD.QuickAttack, aD, "Melee")
         setthreadidentity(8)
-        return true
+        return aE
       end
       setstackhidden(aA.QuickMelee, true)
       local aC = LPH_NO_VIRTUALIZE(function(aC, aD, aE)
@@ -41004,7 +41018,7 @@ do
         TextColor3 = an,
         TextTransparency = aj(ay, aw._current),
         AutomaticSize = Enum.AutomaticSize.XY,
-        TextSize = math.max(av - 2, 11),
+        TextSize = math.max(av - 4, 10),
         FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Bottom
@@ -41150,7 +41164,7 @@ do
         TextColor3 = as,
         TextTransparency = am(aH, aF._current),
         AutomaticSize = Enum.AutomaticSize.XY,
-        TextSize = 11,
+        TextSize = 10,
         FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
         TextXAlignment = Enum.TextXAlignment.Right,
         TextYAlignment = aE and Enum.TextYAlignment.Bottom or Enum.TextYAlignment.Top
@@ -41427,7 +41441,7 @@ do
           Text = aX.text,
           TextColor3 = ba._currentColor,
           TextTransparency = an(bd, ba._current),
-          TextSize = a6,
+          TextSize = math.max(a6 - 3, 9),
           FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
           TextXAlignment = Enum.TextXAlignment.Center,
           TextYAlignment = Enum.TextYAlignment.Bottom
@@ -41449,7 +41463,7 @@ do
           Text = aX.distanceText.binding,
           TextColor3 = bc._currentColor,
           TextTransparency = an(bd, bc._current),
-          TextSize = a6,
+          TextSize = math.max(a6 - 3, 9),
           FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
           TextXAlignment = Enum.TextXAlignment.Center,
           TextYAlignment = Enum.TextYAlignment.Top
@@ -43129,7 +43143,7 @@ do
           Text = aD.labelBinding or aD.label,
           TextColor3 = aK._currentColor,
           TextTransparency = aH,
-          TextSize = 11,
+          TextSize = 10,
           FontFace = aD.font,
           AutomaticSize = Enum.AutomaticSize.X,
           Size = UDim2.new(0, 0, 1, 0),
@@ -43345,7 +43359,7 @@ do
         TextColor3 = an,
         TextTransparency = aj(ay, aw._current),
         AutomaticSize = Enum.AutomaticSize.XY,
-        TextSize = 11,
+        TextSize = 10,
         FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Top
@@ -56609,7 +56623,6 @@ do
     aO.FilterType = Enum.RaycastFilterType.Include
     aO.IgnoreWater = true
     aO.RespectCanCollide = false
-    local VC = {far = true, dist = 3500}
     local aP, aQ, aR, aS = LPH_NO_VIRTUALIZE(function(aP, aQ)
       aO.FilterDescendantsInstances = ap.get()
       return ac:Raycast(aP, aQ.Position - aP, aO) == nil
@@ -56620,9 +56633,7 @@ do
       end
       return nil
     end), LPH_NO_VIRTUALIZE(function(aR)
-      local dir = Random.new():NextUnitVector()
-      if VC.far then return CFrame.new(dir * 2147483647) end
-      return CFrame.new(aR + dir * VC.dist)
+      return CFrame.new(math.random(-8000000, -800000), math.random(6000, 9000), math.random(-8000000, -800000))
     end), LPH_NO_VIRTUALIZE(function(aS)
       local aT = aS.Size * 0.5
       return (aS.CFrame * CFrame.new((math.random() * 2 - 1) * aT.X * 0.6, (math.random() * 2 - 1) * aT.Y * 0.6, (math.random() * 2 - 1) * aT.Z * 0.6)).Position
@@ -56872,6 +56883,28 @@ do
       if d.Magnitude < 0.001 then return true end
       return look:Dot(d.Unit) > math.cos(math.rad(ang))
     end
+    function aT._trackExploit(aU, pl, bb)
+      local ex = aU._exploit
+      if not ex then
+        ex = {flag = {}, since = {}}
+        aU._exploit = ex
+      end
+      local now = os.clock()
+      local okv, vel = pcall(ar, bb.velocity)
+      local okh, hrp = pcall(ar, bb.hrp)
+      if okv and typeof(vel) == "Vector3" and vel.Magnitude > 200 then
+        ex.since[pl] = ex.since[pl] or now
+        if now - ex.since[pl] > 0.25 then ex.flag[pl] = now + 90 end
+      else
+        ex.since[pl] = nil
+      end
+      if okh and typeof(hrp) == "Instance" and hrp.Position.Magnitude > 100000 then ex.flag[pl] = now + 90 end
+    end
+    function aT._isFlagged(aU, pl)
+      local ex = aU._exploit
+      local f = ex and ex.flag[pl]
+      return f ~= nil and f > os.clock()
+    end
     function aT._pickTarget(aU)
       local aV, aW = ar(ai.team), ac.CurrentCamera
       local aX, aY = aW and aW.CFrame.Position or Vector3.zero, ar(ai.parts).Head
@@ -56885,6 +56918,7 @@ do
         if not ar(bb.alive) then continue end
         if ar(bb.isInvincible) then continue end
         local bc = bb:GetPlayer()
+        if bc then aU:_trackExploit(bc, bb) end
         aU._skipUntil = aU._skipUntil or {}
         local su = aU._skipUntil[bc]
         if su and os.clock() < su and not a7 then
@@ -56903,6 +56937,7 @@ do
         end
         if not a7 and bc and an.ShouldSkip(bc.UserId) then continue end
         local bd, be = not a7 and bc and an.GetRank(bc.UserId) or 0, ar(bb.parts)
+        if bc and (getgenv().__xoco_rage or {}).prioExploit ~= false and aU:_isFlagged(bc) then bd = bd + 1000 end
         if not be or next(be) == nil then continue end
         local bf = aQ(be)
         if not bf then continue end
@@ -56914,8 +56949,16 @@ do
           if not am.RunTargetFilters(bg) then continue end
         end
         local bg = bf.Position
+        if bg ~= bg or bg.Magnitude > 100000 then continue end
         local bh, bi, bj = bg.X - aX.X, bg.Y - aX.Y, bg.Z - aX.Z
         local bk = bh * bh + bi * bi + bj * bj
+        do
+          local okh, hp = pcall(ar, bb.health)
+          local okm, mx = pcall(ar, bb.maxHealth)
+          if okh and okm and type(hp) == "number" and type(mx) == "number" and mx > 0 then
+            bk = bk * (0.35 + 0.65 * math.clamp(hp / mx, 0, 1))
+          end
+        end
         if not a8 or aP(aZ, bf) then
           if bd > a2 or bd == a2 and bk < a1 then
             a1 = bk
@@ -56989,6 +57032,12 @@ do
         aY = aU:_fireAt(aV.item, aW, aV.origin, aV.lead and (aW.Position + aV.lead) or aV.aimPos, aV.manip)
         local wn = aV.item and aV.item.Name
         if aY and (wn == "Shotgun" or wn == "Shorty") then aU._voidUntil = os.clock() + 1 end
+        if aY and aU._cache.voidSpam and not aU._swapOnVoid then
+          aU._swapOnVoid = true
+          aU._attackReadyAt = nil
+          aU._lastSwapAt = os.clock()
+          aU._voidSwapInterval = aU:_randomVoidInterval()
+        end
       end
       if aY and aX then
         am.NotifyShotFired({
@@ -57042,9 +57091,12 @@ do
       local aW = ar(ai.parts).HumanoidRootPart
       if not aW then return false end
       aU._realCF = aW.CFrame
+      aU._realLV, aU._realAV = aW.AssemblyLinearVelocity, aW.AssemblyAngularVelocity
       aU._spoofedCFrame = aU._realCF
       aU._spoofCFrame = true
       aW.CFrame = aV
+      aW.AssemblyLinearVelocity = Vector3.zero
+      aW.AssemblyAngularVelocity = Vector3.zero
       aU._displacedHrp = aW
       aU._displaced = true
       return true
@@ -57052,7 +57104,11 @@ do
     aT._restoreDisplace = LPH_NO_VIRTUALIZE(function(aU)
       if not aU._displaced then return end
       local aV = aU._displacedHrp
-      if aV and aV.Parent then aV.CFrame = aU._realCF end
+      if aV and aV.Parent then
+        aV.CFrame = aU._realCF
+        if aU._realLV then aV.AssemblyLinearVelocity = aU._realLV end
+        if aU._realAV then aV.AssemblyAngularVelocity = aU._realAV end
+      end
       aU._spoofCFrame = false
       aU._displaced = false
       aU._displacedHrp = nil
@@ -57098,15 +57154,32 @@ do
       return 0.2
     end
     aT._shouldVoidThisTick = LPH_NO_VIRTUALIZE(function(aV)
-      if os.clock() < (aV._voidUntil or 0) then return true end
-      if not aV._cache.voidSpam then return false end
       local aW = os.clock()
+      if aW < (aV._voidUntil or 0) then return true end
+      if not aV._cache.voidSpam then return false end
+      if aV._swapOnVoid then
+        aV._attackReadyAt = nil
+        if aW - aV._lastSwapAt >= aV._voidSwapInterval then
+          aV._lastSwapAt = aW
+          aV._swapOnVoid = false
+          aV._voidSwapInterval = aV:_randomVoidInterval()
+        end
+        return aV._swapOnVoid
+      end
+      local ready = ak.CanShoot() and aW - aV._lastRemoteFire >= getRemoteCooldown()
+      if not aV._attackReadyAt then
+        if not ready then return true end
+        aV._attackReadyAt = aW
+        aV._lastSwapAt = aW
+      end
       if aW - aV._lastSwapAt >= aV._voidSwapInterval then
         aV._lastSwapAt = aW
-        aV._swapOnVoid = not aV._swapOnVoid
+        aV._swapOnVoid = true
+        aV._attackReadyAt = nil
         aV._voidSwapInterval = aV:_randomVoidInterval()
+        return true
       end
-      return aV._swapOnVoid
+      return false
     end)
     function aT._getLoadout(aV)
       local aW, aX = {}, ak.GetLocalFighter()
@@ -57314,12 +57387,18 @@ do
       aV:_applyGlue()
       aV:_manageWeapon()
       if ar(ak.reloading) then
+        aV._reloadSince = aV._reloadSince or os.clock()
+        if os.clock() - aV._reloadSince > 3 then
+          aV._reloadSince = nil
+          ak.reloading(false)
+        end
         aV._pendingShot = nil
         aV:_clearGlue()
         if aX.hideReload or aX.targetStrafe then aV._desiredCF = aR(aZ.Position) end
         if aX.hideReload then ST.kind = "void" end
         return
       end
+      aV._reloadSince = nil
       if a4 and ak.IsMelee() then
         aV:_handleMelee(a1, a2)
         return
@@ -57346,7 +57425,8 @@ do
             end)
             local leadT = math.clamp((okp and type(ping) == "number" and ping or 60) / 2000 + 0.03, 0.03, 0.22)
             local hv = Vector3.new(vel.X, 0, vel.Z) * leadT
-            if hv.Magnitude > 8 then hv = hv.Unit * 8 end
+            local capD = aV:_isFlagged(a8:GetPlayer()) and 40 or 8
+            if hv.Magnitude > capD then hv = hv.Unit * capD end
             lead = hv
           end
         end
@@ -57355,7 +57435,6 @@ do
         local shieldBlocked = false
         if ba then
           local bd, be = aV:_shouldVoidThisTick(), nil
-          if not bd and aV:_meleeThreat(aV._lastSpot or aZ.Position) then bd = true end
           if bd then
             ST.kind = "void"
             aV:_clearGlue()
@@ -57452,13 +57531,54 @@ do
                 p2 = P + Vector3.new(0, height, 0)
               end
             end
-            be = CFrame.new(p2) * CFrame.fromOrientation(math.rad(90), 0, 0)
-            bc = orig or (p2 + (ar(ai.isCrouching) == true and Vector3.new(0, 0.25, 0) or Vector3.new(0, 1.75, 0)))
-            aV._lastSpot = p2
             if aV:_shieldCovers(a8, p2) then
-              shieldBlocked = true
-              aV._skipUntil = aV._skipUntil or {}
-              aV._skipUntil[a8:GetPlayer()] = os.clock() + 0.4
+              local alt = P + Vector3.new(0, math.max(height, 4), 0)
+              if aV:_shieldCovers(a8, alt) then
+                shieldBlocked = true
+                aV._skipUntil = aV._skipUntil or {}
+                aV._skipUntil[a8:GetPlayer()] = os.clock() + 0.4
+              else
+                p2, orig = alt, nil
+              end
+            end
+            if mode ~= "In Wall" and not shieldBlocked then
+              local sc, nowS = aV._scatter, os.clock()
+              if not sc or sc.target ~= a8 or nowS - sc.at >= 0.25 then
+                local ang, rr = math.random() * 2 * math.pi, 0.875 + math.random() * 1.625
+                sc = {target = a8, at = nowS, off = Vector3.new(math.cos(ang) * rr, (math.random() - 0.5) * 1.5, math.sin(ang) * rr)}
+                aV._scatter = sc
+              end
+              local jp = p2 + sc.off + Vector3.new(-5 + math.random() * 15, 0, (math.random() - 0.5) * 15)
+              if workspace:Raycast(p2, jp - p2, rp) == nil and workspace:Raycast(jp, P - jp, rp) == nil then
+                p2, orig = jp, nil
+              end
+            end
+            local meleeNow = false
+            do
+              local mt = os.clock()
+              if mt >= (aV._meleeCool or 0) then
+                if aV:_meleeThreat(p2) then
+                  aV._meleeSince = aV._meleeSince or mt
+                  if mt - aV._meleeSince < 1 then
+                    meleeNow = true
+                  else
+                    aV._meleeCool = mt + 0.7
+                    aV._meleeSince = nil
+                  end
+                else
+                  aV._meleeSince = nil
+                end
+              end
+            end
+            if meleeNow then
+              bd = true
+              ST.kind = "void"
+              aV:_clearGlue()
+              be = aR(aZ.Position)
+            else
+              be = CFrame.new(p2) * CFrame.fromOrientation(math.rad(90), 0, 0)
+              bc = orig or (p2 + (ar(ai.isCrouching) == true and Vector3.new(0, 0.25, 0) or Vector3.new(0, 1.75, 0)))
+              aV._lastSpot = p2
             end
           end
           if am.HasStrafeOverrides() then
@@ -70417,7 +70537,7 @@ do
   local function __modImpl()
     local RC = {
       mode = "Above", height = 10, autoHeight = true, shieldSide = true,
-      avoidMelee = true, meleeDist = 10, avoidShield = true, shieldFront = 80, shieldBack = 60,
+      prioExploit = true, avoidMelee = true, meleeDist = 10, avoidShield = true, shieldFront = 80, shieldBack = 60,
       orbitRadius = 6, orbitSpeed = 120, orbitHeight = 6, orbitRandom = 0, orbitSpiral = false, orbitDir = "Clockwise",
       glueOffset = 2, glueSide = "Behind",
       wallRange = 150, wallStick = -1, wallHeight = -1, wallFlip = false, wallGlue = true, wallAI = false, wallLearn = false, wallTrainer = false, wallMinThick = 1
@@ -70495,6 +70615,8 @@ do
       reg("wallFlip", "wallFlip", {"In Wall"})
       link:Toggle("wallGlue", "In Wall Glue Fallback", true):SetTip({title = "Glue Fallback", body = "Glues behind the target when no wall is found."})
       reg("wallGlue", "wallGlue", {"In Wall"})
+      link:Toggle("prioExploit", "Prioritize Exploiters", true):SetTip({title = "Prioritize Exploiters", body = "Targets players moving faster than 200 studs per second or hiding far outside the map first, and leads their movement further."})
+      bind("prioExploit", "prioExploit")
       link:Toggle("avoidShield", "Avoid Riot Shield", true):SetTip({title = "Avoid Riot Shield", body = "Skips the shot when your spot is inside the cone a Riot Shield covers, front when held and back when carried."})
       bind("avoidShield", "avoidShield")
       local function apply()
@@ -71216,78 +71338,6 @@ do
       r.Size = UDim2.fromScale(1, 1)
       return r
     end
-    local ICE = Color3.fromRGB(226, 243, 255)
-    local function snowTemplate()
-      local root = holder()
-      for k = 0, 2 do
-        local arm = frame(root, {Size = UDim2.fromScale(1, 1), Rotation = k * 60})
-        local bar = solid(arm, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.05, 0.98), BackgroundColor3 = ICE}, 0.5)
-        gradient(bar, ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 225, 255)), 90)
-        for _, lv in ipairs({{0.2, 0.26}, {0.35, 0.17}}) do
-          for _, sgn in ipairs({1, -1}) do
-            for _, side in ipairs({1, -1}) do
-              local phi = math.rad(52)
-              local dx, dy = side * math.sin(phi), -sgn * math.cos(phi)
-              local ox, oy = 0.5, 0.5 - sgn * lv[1]
-              local L = lv[2]
-              local br = solid(arm, {
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.fromScale(ox + dx * L / 2, oy + dy * L / 2),
-                Size = UDim2.fromScale(L, 0.034),
-                Rotation = math.deg(math.atan2(dy, dx)),
-                BackgroundColor3 = ICE
-              }, 0.5)
-              gradient(br, ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(180, 220, 255)), 0)
-            end
-          end
-        end
-        solid(arm, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.01), Size = UDim2.fromScale(0.07, 0.07), BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
-        solid(arm, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.99), Size = UDim2.fromScale(0.07, 0.07), BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
-      end
-      solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.16, 0.16), BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
-      return root
-    end
-    local function bokehTemplate()
-      local root = holder()
-      local d = solid(root, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25}, 0.5)
-      gradient(d, ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 230, 255)), 90, NumberSequence.new({NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0.6)}))
-      return root
-    end
-    local function petal(parent, w, h, cx, cy, rot, tip, base)
-      local p = solid(parent, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(cx, cy), Size = UDim2.fromScale(w, h), Rotation = rot, BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
-      gradient(p, ColorSequence.new(tip, base), 90)
-      local st = Instance.new("UIStroke")
-      st.Thickness = 1
-      st.Transparency = 0.55
-      st.Color = Color3.fromRGB(255, 225, 235)
-      st.Parent = p
-      return p
-    end
-    local function flowerTemplate(tip, base)
-      local root = holder()
-      for k = 0, 4 do
-        local a = math.rad(k * 72)
-        petal(root, 0.34, 0.5, 0.5 + 0.2 * math.sin(a), 0.5 - 0.2 * math.cos(a), k * 72, tip, base)
-      end
-      solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.13, 0.13), BackgroundColor3 = Color3.fromRGB(255, 205, 90)}, 0.5)
-      for k = 0, 6 do
-        local a = math.rad(k * 51)
-        solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + 0.1 * math.sin(a), 0.5 - 0.1 * math.cos(a)), Size = UDim2.fromScale(0.03, 0.03), BackgroundColor3 = Color3.fromRGB(205, 70, 110)}, 0.5)
-      end
-      return root
-    end
-    local function petalTemplate(tip, base)
-      local root = holder()
-      petal(root, 0.5, 0.86, 0.5, 0.5, 0, tip, base)
-      solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.02, 0.5), BackgroundColor3 = Color3.fromRGB(255, 235, 242), BackgroundTransparency = 0.5}, 0.5)
-      return root
-    end
-    local function rainTemplate()
-      local root = holder()
-      local s = solid(root, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromRGB(205, 228, 255), Rotation = 7}, 0.5)
-      gradient(s, ColorSequence.new(Color3.fromRGB(235, 245, 255), Color3.fromRGB(150, 190, 240)), 90, NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.55), NumberSequenceKeypoint.new(1, 0.1)}))
-      return root
-    end
     local function mkPart(folder)
       local p = Instance.new("Part")
       p.Anchored = true
@@ -71299,19 +71349,6 @@ do
       p.Size = Vector3.new(0.1, 0.1, 0.1)
       p.Parent = folder
       return p
-    end
-    local function mkBillboard(part, template, w, h, maxDist)
-      local g = Instance.new("BillboardGui")
-      g.Adornee = part
-      g.AlwaysOnTop = false
-      g.LightInfluence = 0
-      g.Size = UDim2.fromScale(w, h)
-      g.MaxDistance = maxDist or 160
-      g.ResetOnSpawn = false
-      local c = template:Clone()
-      c.Parent = g
-      g.Parent = part
-      return g, c
     end
     local BX, HU, HD = 42, 32, 38
     local function wrapBox(p, C)
@@ -71325,146 +71362,234 @@ do
     local function spawnBox(C)
       return Vector3.new(C.X + rnd(-BX, BX), C.Y + rnd(-HD, HU), C.Z + rnd(-BX, BX))
     end
-    local function glowTemplate(c0, c1)
-      local root = holder()
-      local d = solid(root, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
-      gradient(d, ColorSequence.new(c0, c1), 90, NumberSequence.new({NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.9)}))
-      return root
+    local function newPart(folder, shape, size, color, material, transp)
+      local p = Instance.new("Part")
+      p.Anchored = true
+      p.CanCollide = false
+      p.CanQuery = false
+      p.CanTouch = false
+      p.CastShadow = false
+      p.Locked = true
+      p.Shape = shape
+      p.Size = size
+      p.Color = color
+      p.Material = material
+      p.Transparency = transp
+      p.TopSurface = Enum.SurfaceType.Smooth
+      p.BottomSurface = Enum.SurfaceType.Smooth
+      p.Parent = folder
+      return p
     end
-    local function splashTemplate()
-      local root = holder()
-      local ring = solid(root, {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1}, 0.5)
-      local st = Instance.new("UIStroke")
-      st.Thickness = 1.5
-      st.Color = Color3.fromRGB(215, 235, 255)
-      st.Transparency = 0.3
-      st.Parent = ring
-      return root, st
-    end
+    local BLOCK, BALL, CYL = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder
+    local NEON, PLASTIC, FABRIC = Enum.Material.Neon, Enum.Material.SmoothPlastic, Enum.Material.Fabric
+    local PINKS = {
+      Color3.fromRGB(255, 150, 185), Color3.fromRGB(255, 182, 205), Color3.fromRGB(250, 128, 168),
+      Color3.fromRGB(255, 205, 220), Color3.fromRGB(240, 112, 156), Color3.fromRGB(255, 226, 234)
+    }
     local function buildFalling(folder, kind)
-      local list = {}
-      local tpls, count = {}, 0
       local C0 = Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position or Vector3.zero
-      local nBig = 0
-      if kind == "Snowflakes" then
-        tpls = {snowTemplate(), bokehTemplate(), glowTemplate(Color3.fromRGB(235, 245, 255), Color3.fromRGB(190, 220, 255))}
-        nBig = 90
-        count = 230
-      elseif kind == "Rain" then
-        tpls = {rainTemplate()}
-        count = 720
-      else
-        tpls = {
-          flowerTemplate(Color3.fromRGB(255, 120, 165), Color3.fromRGB(255, 240, 246)),
-          flowerTemplate(Color3.fromRGB(255, 168, 196), Color3.fromRGB(255, 250, 252)),
-          flowerTemplate(Color3.fromRGB(240, 110, 160), Color3.fromRGB(255, 226, 238)),
-          petalTemplate(Color3.fromRGB(255, 140, 180), Color3.fromRGB(255, 238, 244)),
-          petalTemplate(Color3.fromRGB(255, 190, 210), Color3.fromRGB(255, 248, 250)),
-          petalTemplate(Color3.fromRGB(245, 120, 165), Color3.fromRGB(255, 232, 240)),
-          bokehTemplate(),
-          glowTemplate(Color3.fromRGB(255, 220, 150), Color3.fromRGB(255, 200, 120))
-        }
-        count = 210
+      local items, plist, clist, nParts = {}, {}, {}, 0
+      local function reg(p)
+        nParts += 1
+        plist[nParts] = p
+        clist[nParts] = p.CFrame
+        return nParts
       end
-      for i = 1, count do
-        local e = {part = mkPart(folder), p = spawnBox(C0), ph = rnd(0, 6.28), spin = rnd(-1.4, 1.4), fl = rnd(0.8, 2.2), sway = rnd(0.5, 1.6)}
-        if kind == "Snowflakes" then
-          local big = i <= nBig
-          e.sz = big and rnd(0.35, 1.05) or rnd(0.08, 0.26)
-          e.v = Vector3.new(rnd(-0.4, 0.4), -rnd(1.2, 3.4) * (big and 1 or 0.8), rnd(-0.4, 0.4))
-          e.gui, e.root = mkBillboard(e.part, big and tpls[1] or tpls[2], e.sz, e.sz, 150)
-          e.flip = big
-        elseif kind == "Rain" then
-          local near = i % 3 == 0
-          e.sz = near and rnd(1.2, 2.0) or rnd(0.7, 1.3)
-          e.w = near and 0.07 or 0.04
-          e.v = Vector3.new(rnd(5, 7), -rnd(52, 72), rnd(1, 3))
-          e.gui, e.root = mkBillboard(e.part, tpls[1], e.w, e.sz, 130)
-          e.flip = false
-        else
-          if i <= 150 then
-            e.sz = rnd(0.45, 1.1)
-            e.v = Vector3.new(rnd(-0.8, 0.8), -rnd(1.4, 3.2), rnd(-0.8, 0.8))
-            e.gui, e.root = mkBillboard(e.part, tpls[math.random(1, 6)], e.sz, e.sz, 150)
-            e.flip = true
-          else
-            e.sz = rnd(0.06, 0.16)
-            e.v = Vector3.new(rnd(-0.3, 0.3), rnd(-0.25, 0.15), rnd(-0.3, 0.3))
-            e.gui, e.root = mkBillboard(e.part, tpls[7], e.sz, e.sz, 110)
-            local gl = tpls[8]:Clone()
-            gl.Size = UDim2.fromScale(3.2, 3.2)
-            gl.Parent = e.gui
-            e.flip = false
-            e.pollen = true
-          end
-        end
-        e.part.Position = e.p
-        list[i] = e
-      end
-      for _, t in ipairs(tpls) do t:Destroy() end
-      local splashes, splashI = {}, 0
+      local splashRings, splashI, burst, burstPart = {}, 0, nil, nil
       if kind == "Rain" then
-        local tpl, _ = splashTemplate()
-        for i = 1, 40 do
-          local pt = mkPart(folder)
-          local g, c = mkBillboard(pt, tpl, 0.1, 0.05, 90)
-          g.Enabled = false
-          splashes[i] = {part = pt, gui = g, root = c, st = c:FindFirstChildOfClass("Frame"):FindFirstChildOfClass("UIStroke"), t = 1}
+        for i = 1, 650 do
+          local tier = i % 4
+          local w, L, tr, sp
+          if tier == 0 then
+            w, L, tr, sp = rnd(0.04, 0.055), rnd(3.4, 5.2), rnd(0.5, 0.62), rnd(62, 78)
+          elseif tier == 1 or tier == 2 then
+            w, L, tr, sp = rnd(0.026, 0.036), rnd(2.4, 3.8), rnd(0.64, 0.74), rnd(56, 70)
+          else
+            w, L, tr, sp = rnd(0.016, 0.022), rnd(1.8, 2.8), rnd(0.76, 0.86), rnd(50, 62)
+          end
+          local col = Color3.fromRGB(math.floor(rnd(172, 205)), math.floor(rnd(196, 222)), math.floor(rnd(228, 248)))
+          local part = newPart(folder, BLOCK, Vector3.new(w, w, L), col, NEON, tr)
+          local pos = spawnBox(C0)
+          part.CFrame = CFrame.new(pos)
+          items[i] = {p = pos, sp = sp, idx = reg(part), L = L}
         end
-        tpl:Destroy()
+        for i = 1, 36 do
+          local ring = newPart(folder, CYL, Vector3.new(0.012, 0.2, 0.2), Color3.fromRGB(205, 225, 245), NEON, 1)
+          splashRings[i] = {part = ring, t = 1, idx = reg(ring), pos = Vector3.zero}
+        end
+        burstPart = newPart(folder, BLOCK, Vector3.new(0.1, 0.1, 0.1), Color3.new(1, 1, 1), PLASTIC, 1)
+        burst = Instance.new("ParticleEmitter")
+        burst.Rate = 0
+        burst.Lifetime = NumberRange.new(0.22, 0.42)
+        burst.Speed = NumberRange.new(3.5, 7.5)
+        burst.SpreadAngle = Vector2.new(42, 42)
+        burst.EmissionDirection = Enum.NormalId.Top
+        burst.Acceleration = Vector3.new(0, -34, 0)
+        burst.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.09), NumberSequenceKeypoint.new(1, 0.02)})
+        burst.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1)})
+        burst.LightEmission = 0.5
+        burst.LightInfluence = 0
+        burst.Color = ColorSequence.new(Color3.fromRGB(210, 228, 246))
+        burst.LockedToPart = false
+        burst.Parent = burstPart
+      elseif kind == "Snowflakes" then
+        local ICEC = Color3.fromRGB(232, 245, 255)
+        for i = 1, 40 do
+          local sz = rnd(0.4, 1.05)
+          local arms = {}
+          for k = 0, 2 do
+            arms[#arms + 1] = {idx = reg(newPart(folder, BLOCK, Vector3.new(sz, 0.028, 0.04), ICEC, NEON, 0.1)), rot = CFrame.Angles(0, 0, k * math.pi / 3), off = CFrame.new()}
+          end
+          for k = 0, 2 do
+            arms[#arms + 1] = {idx = reg(newPart(folder, BLOCK, Vector3.new(sz * 0.52, 0.022, 0.032), ICEC, NEON, 0.2)), rot = CFrame.Angles(0, 0, math.pi / 6 + k * math.pi / 3), off = CFrame.new()}
+          end
+          for k = 0, 5 do
+            local a = k * math.pi / 3
+            local tip = reg(newPart(folder, BLOCK, Vector3.new(sz * 0.2, 0.02, 0.026), ICEC, NEON, 0.1))
+            arms[#arms + 1] = {idx = tip, rot = CFrame.Angles(0, 0, a + math.pi / 3.6), off = CFrame.new(math.cos(a) * sz * 0.34, math.sin(a) * sz * 0.34, 0)}
+          end
+          local pos = spawnBox(C0)
+          items[#items + 1] = {
+            big = true, p = pos, sz = sz, arms = arms,
+            v = Vector3.new(rnd(-0.4, 0.4), -rnd(1.2, 3.2), rnd(-0.4, 0.4)),
+            ph = rnd(0, 6.28), sway = rnd(0.5, 1.6),
+            axis = Vector3.new(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).Unit, spin = rnd(-1.6, 1.6), a0 = rnd(0, 6.28),
+            ax2 = Vector3.new(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).Unit, spin2 = rnd(-0.9, 0.9)
+          }
+        end
+        for i = 1, 170 do
+          local sz = rnd(0.05, 0.16)
+          local part = newPart(folder, BALL, Vector3.new(sz, sz, sz), Color3.fromRGB(240, 248, 255), NEON, rnd(0.15, 0.5))
+          local pos = spawnBox(C0)
+          items[#items + 1] = {
+            p = pos, idx = reg(part), ph = rnd(0, 6.28), sway = rnd(0.4, 1.4),
+            v = Vector3.new(rnd(-0.3, 0.3), -rnd(0.9, 2.6), rnd(-0.3, 0.3))
+          }
+        end
+        for i = 1, 22 do
+          local sz = rnd(0.35, 0.7)
+          local part = newPart(folder, BALL, Vector3.new(sz, sz, sz), Color3.fromRGB(235, 245, 255), NEON, rnd(0.82, 0.92))
+          local pos = spawnBox(C0)
+          items[#items + 1] = {
+            p = pos, idx = reg(part), ph = rnd(0, 6.28), sway = rnd(0.3, 0.9),
+            v = Vector3.new(rnd(-0.2, 0.2), -rnd(0.8, 1.8), rnd(-0.2, 0.2))
+          }
+        end
+      else
+        for i = 1, 120 do
+          local w, h = rnd(0.2, 0.36), rnd(0.28, 0.5)
+          local part = newPart(folder, CYL, Vector3.new(0.014, w, h), PINKS[math.random(1, #PINKS)], FABRIC, 0)
+          local pos = spawnBox(C0)
+          items[#items + 1] = {
+            petal = true, p = pos, idx = reg(part), ph = rnd(0, 6.28), sway = rnd(0.5, 1.5), fl = rnd(0.9, 2.1),
+            v = Vector3.new(rnd(-0.7, 0.7), -rnd(1.3, 2.8), rnd(-0.7, 0.7)), yaw = rnd(0, 6.28), spin = rnd(-1.4, 1.4), tilt = rnd(0.7, 1.25)
+          }
+        end
+        for i = 1, 24 do
+          local s = rnd(0.7, 1.25)
+          local col = PINKS[math.random(1, #PINKS)]
+          local parts = {}
+          for k = 0, 4 do
+            parts[#parts + 1] = {idx = reg(newPart(folder, CYL, Vector3.new(0.014, 0.22 * s, 0.32 * s), col, FABRIC, 0)), rot = CFrame.Angles(0, k * math.pi * 2 / 5, 0) * CFrame.new(0.17 * s, 0, 0) * CFrame.Angles(0, 0, math.pi / 2 - 0.42)}
+          end
+          local core = reg(newPart(folder, BALL, Vector3.new(0.1 * s, 0.1 * s, 0.1 * s), Color3.fromRGB(255, 205, 110), NEON, 0))
+          parts[#parts + 1] = {idx = core, rot = CFrame.new(0, 0.03 * s, 0)}
+          items[#items + 1] = {
+            flower = true, p = spawnBox(C0), parts = parts, ph = rnd(0, 6.28), sway = rnd(0.4, 1.1), fl = rnd(0.7, 1.5),
+            v = Vector3.new(rnd(-0.6, 0.6), -rnd(1.1, 2.2), rnd(-0.6, 0.6)), yaw = rnd(0, 6.28), spin = rnd(-0.9, 0.9), tilt = rnd(0.4, 0.8)
+          }
+        end
+        for i = 1, 56 do
+          local sz = rnd(0.05, 0.12)
+          local part = newPart(folder, BALL, Vector3.new(sz, sz, sz), Color3.fromRGB(255, 226, 150), NEON, 0.3)
+          items[#items + 1] = {
+            pollen = true, p = spawnBox(C0), idx = reg(part), ph = rnd(0, 6.28), sway = rnd(0.4, 1.2), sz = sz,
+            v = Vector3.new(rnd(-0.3, 0.3), rnd(-0.35, 0.2), rnd(-0.3, 0.3))
+          }
+        end
       end
       local rp = RaycastParams.new()
       rp.FilterType = Enum.RaycastFilterType.Exclude
       local lp = __S.Players.LocalPlayer
+      local function flush()
+        local ok = pcall(Workspace.BulkMoveTo, Workspace, plist, clist, Enum.BulkMoveMode.FireCFrameChanged)
+        if not ok then
+          for i = 1, nParts do plist[i].CFrame = clist[i] end
+        end
+      end
       return {
         update = function(dt, t, C)
           local gust = math.sin(t * 0.23) * 0.5 + math.sin(t * 0.61 + 1.3) * 0.3
           rp.FilterDescendantsInstances = {lp.Character, folder}
-          local casts = 0
-          for _, e in ipairs(list) do
-            local v = e.v
-            local p = e.p + v * dt
-            if kind == "Rain" then
-              p += Vector3.new(gust * 6 * dt, 0, 0)
-            else
+          if kind == "Rain" then
+            local wx, wz = 7 + gust * 6, 1.5 + math.sin(t * 0.37) * 1.2
+            local casts = 0
+            for _, e in ipairs(items) do
+              local vel = Vector3.new(wx, -e.sp, wz)
+              local p = e.p + vel * dt
+              local before = p.Y
+              local np = wrapBox(p, C)
+              if np.Y > before + 10 and casts < 4 and math.random() < 0.3 then
+                casts += 1
+                local hit = Workspace:Raycast(Vector3.new(np.X, C.Y + 30, np.Z), Vector3.new(0, -90, 0), rp)
+                if hit and burst then
+                  splashI = splashI % #splashRings + 1
+                  local r = splashRings[splashI]
+                  r.pos = hit.Position + hit.Normal * 0.04
+                  r.t = 0
+                  r.cf = CFrame.lookAt(r.pos, r.pos + hit.Normal) * CFrame.Angles(0, math.pi / 2, 0)
+                  burstPart.Position = r.pos
+                  burst:Emit(3)
+                end
+              end
+              e.p = np
+              clist[e.idx] = CFrame.lookAt(np, np + vel) * CFrame.new(0, 0, 0)
+            end
+            for _, r in ipairs(splashRings) do
+              if r.t < 1 then
+                r.t += dt / 0.45
+                local k = math.min(r.t, 1)
+                local d = 0.18 + k * 1.5
+                r.part.Size = Vector3.new(0.012, d, d)
+                r.part.Transparency = 0.45 + k * 0.55
+                clist[r.idx] = r.cf
+                if k >= 1 then clist[r.idx] = CFrame.new(0, -1e5, 0) end
+              end
+            end
+          else
+            local snow = kind == "Snowflakes"
+            for _, e in ipairs(items) do
               local s = math.sin(t * e.sway + e.ph)
-              local wind = gust * (kind == "Blossom" and 2.6 or 1.4)
-              p += Vector3.new((s * (kind == "Blossom" and 2.0 or 0.9) + wind) * dt, e.pollen and math.sin(t * 0.9 + e.ph) * 0.3 * dt or 0, math.cos(t * e.sway * 0.8 + e.ph) * 0.9 * dt)
-              if e.flip then
-                e.root.Rotation = (e.root.Rotation + e.spin * 38 * dt) % 360
-                e.root.Size = UDim2.fromScale(math.max(0.2, math.abs(math.cos(t * e.fl + e.ph))), 1)
+              local amp = snow and 0.9 or 1.9
+              local wind = gust * (snow and 1.4 or 2.6)
+              local p = e.p + e.v * dt + Vector3.new((s * amp + wind) * dt, e.pollen and math.sin(t * 0.9 + e.ph) * 0.3 * dt or 0, math.cos(t * e.sway * 0.8 + e.ph) * amp * 0.6 * dt)
+              local np = wrapBox(p, C)
+              e.p = np
+              if e.big then
+                local base = CFrame.new(np) * CFrame.fromAxisAngle(e.axis, e.a0 + t * e.spin) * CFrame.fromAxisAngle(e.ax2, t * e.spin2)
+                for _, arm in ipairs(e.arms) do clist[arm.idx] = base * arm.off * arm.rot end
+              elseif e.petal then
+                local tx, tz = e.tilt * math.sin(t * e.fl + e.ph), e.tilt * math.cos(t * e.fl * 0.83 + e.ph)
+                clist[e.idx] = CFrame.new(np) * CFrame.Angles(0, e.yaw + t * e.spin, 0) * CFrame.Angles(tx, 0, tz) * CFrame.Angles(0, 0, math.pi / 2)
+              elseif e.flower then
+                local tx, tz = e.tilt * math.sin(t * e.fl + e.ph), e.tilt * math.cos(t * e.fl * 0.8 + e.ph)
+                local base = CFrame.new(np) * CFrame.Angles(0, e.yaw + t * e.spin, 0) * CFrame.Angles(tx, 0, tz)
+                for _, pr in ipairs(e.parts) do clist[pr.idx] = base * pr.rot end
+              elseif e.pollen then
+                local k = 0.7 + 0.3 * math.sin(t * 1.6 + e.ph)
+                plist[e.idx].Size = Vector3.new(e.sz * k, e.sz * k, e.sz * k)
+                plist[e.idx].Transparency = 0.15 + 0.5 * (1 - k)
+                clist[e.idx] = CFrame.new(np)
+              else
+                clist[e.idx] = CFrame.new(np)
               end
-              if e.pollen then
-                e.gui.Size = UDim2.fromScale(e.sz * (0.6 + 0.4 * math.abs(math.sin(t * 1.3 + e.ph))), e.sz * (0.6 + 0.4 * math.abs(math.sin(t * 1.3 + e.ph))))
-              end
-            end
-            local before = p.Y
-            local np = wrapBox(p, C)
-            if kind == "Rain" and np.Y > before + 10 and casts < 5 and math.random() < 0.35 then
-              casts += 1
-              local hit = Workspace:Raycast(Vector3.new(p.X, C.Y + 30, p.Z), Vector3.new(0, -90, 0), rp)
-              if hit then
-                splashI = splashI % #splashes + 1
-                local sp = splashes[splashI]
-                sp.part.Position = hit.Position + Vector3.new(0, 0.05, 0)
-                sp.t = 0
-                sp.gui.Enabled = true
-              end
-            end
-            e.p = np
-            e.part.Position = np
-          end
-          for _, sp in ipairs(splashes) do
-            if sp.t < 1 then
-              sp.t += dt / 0.4
-              local k = math.min(sp.t, 1)
-              sp.gui.Size = UDim2.fromScale(0.15 + k * 0.9, (0.15 + k * 0.9) * 0.4)
-              sp.st.Transparency = 0.3 + k * 0.7
-              if k >= 1 then sp.gui.Enabled = false end
             end
           end
+          flush()
         end,
-        destroy = function() end
+        destroy = function()
+          if burst then burst:Destroy() end
+        end
       }
     end
     local function buildAurora(folder)
