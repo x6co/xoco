@@ -56198,7 +56198,7 @@ do
           ai._liveOrig[inf] = rec
         end
         for name, on in pairs(ai._enabled) do
-          local fields = on and ae[name]
+          local fields = on and name ~= "rapidFire" and ae[name]
           if fields then
             for field, want in pairs(fields) do
               local cur = inf[field]
@@ -56216,7 +56216,9 @@ do
           end
         end
       end
-      if ai._enabled.fullAuto and not pk(uiSt.isOpen) and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) and os.clock() - ai._lastAuto >= 0.02 then
+      local rst = getgenv().__xoco_rageState
+      local ragebotBusy = rst and rst.t and os.clock() - rst.t < 0.25
+      if ai._enabled.fullAuto and not ragebotBusy and not pk(uiSt.isOpen) and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) and os.clock() - ai._lastAuto >= 0.02 then
         if shotSt.IsGun() and shotSt.CanFire() and shotSt.FireInput() then ai._lastAuto = os.clock() end
       end
     end
@@ -56229,7 +56231,7 @@ do
       ai._liveOrig = setmetatable({}, {__mode = "k"})
     end
     function ah._syncExtras(ai)
-      local need = ai._enabled.noRecoil or ai._enabled.fullAuto or ai._enabled.rapidFire
+      local need = ai._enabled.noRecoil or ai._enabled.fullAuto
       if need and not ai._liveConn then
         ai._liveConn = RS.Heartbeat:Connect(LPH_NO_VIRTUALIZE(function() ai:_live() end))
       elseif not need and ai._liveConn then
@@ -57002,32 +57004,16 @@ do
       end
       return false
     end
-    function aT._shieldCovers(aU, bb, pos)
-      local RC = getgenv().__xoco_rage
-      if not RC or RC.avoidShield == false then return false end
-      local hrp = ar(bb.hrp)
-      if not hrp then return false end
-      local look, ang
+    function aT._shieldInfo(aU, bb)
       local eq = ar(bb.currentEquipped)
-      if eq ~= nil and eq.Name == "Riot Shield" then
-        local parts = ar(bb.parts)
-        local h = parts and parts.Head or hrp
-        look, ang = h.CFrame.LookVector, RC.shieldFront or 80
-      else
-        local its = ar(bb.items)
-        if type(its) == "table" then
-          for _, nm in pairs(its) do
-            if nm == "Riot Shield" then
-              look, ang = -hrp.CFrame.LookVector, RC.shieldBack or 60
-              break
-            end
-          end
+      if eq ~= nil and eq.Name == "Riot Shield" then return true, true end
+      local its = ar(bb.items)
+      if type(its) == "table" then
+        for _, nm in pairs(its) do
+          if nm == "Riot Shield" then return true, false end
         end
       end
-      if not look then return false end
-      local d = pos - hrp.Position
-      if d.Magnitude < 0.001 then return true end
-      return look:Dot(d.Unit) > math.cos(math.rad(ang))
+      return false, false
     end
     function aT._trackExploit(aU, pl, bb)
       local ex = aU._exploit
@@ -57257,12 +57243,6 @@ do
         aY = aU:_fireAt(aV.item, aW, aV.origin, aV.lead and (aW.Position + aV.lead) or aV.aimPos, aV.manip)
         local wn = aV.item and aV.item.Name
         if aY and (wn == "Shotgun" or wn == "Shorty") then aU._voidUntil = os.clock() + 1 end
-        if aY and aU._cache.voidSpam and not aU._swapOnVoid then
-          aU._swapOnVoid = true
-          aU._attackReadyAt = nil
-          aU._lastSwapAt = os.clock()
-          aU._voidSwapInterval = aU:_randomVoidInterval()
-        end
       end
       if aY and aX then
         am.NotifyShotFired({
@@ -57286,7 +57266,7 @@ do
       local a3 = CFrame.new((math.random() - 0.5) * 0.1, (math.random() - 0.5) * 0.1, (math.random() - 0.5) * 0.1)
       if (a2 - aX).Magnitude < 0.05 then a2 = a2 + Vector3.new(0, 0.1, 0) end
       local a6 = aM(CFrame.lookAt(aX, a2))
-      local a7 = {[aG] = {[aH] = a6, [aI] = a6, [aJ] = aW, [aK] = aM(a3)}}
+      local a7 = {[aG] = {[aH] = a6, [aI] = a6, [aJ] = aW, [aK] = aM(a3)}, [aw] = true}
       if aV.Name == "Revolver" then a7[utf8.char(3)] = true end
       a_:FireServer(a1, a0, a7, nil)
       aU._lastRemoteFire = os.clock()
@@ -57352,6 +57332,7 @@ do
       ak.NotifyFired()
       return true
     end
+    aT._physRepTerrain = true
     aT._applyDisplace = LPH_NO_VIRTUALIZE(function(aU)
       if aU._displaced then return true end
       local aV = aU._desiredCF
@@ -57363,6 +57344,12 @@ do
       aU._spoofedCFrame = aU._realCF
       aU._spoofCFrame = true
       aW.CFrame = aV
+      if aT._physRepTerrain then
+        pcall(function()
+          setthreadidentity(8)
+          sethiddenproperty(aW, "PhysicsRepRootPart", ac.Terrain)
+        end)
+      end
       aW.AssemblyLinearVelocity = Vector3.zero
       aW.AssemblyAngularVelocity = Vector3.zero
       aU._displacedHrp = aW
@@ -57373,6 +57360,7 @@ do
       if not aU._displaced then return end
       local aV = aU._displacedHrp
       if aV and aV.Parent then
+        if aT._physRepTerrain then pcall(sethiddenproperty, aV, "PhysicsRepRootPart", nil) end
         aV.CFrame = aU._realCF
         if aU._realLV then aV.AssemblyLinearVelocity = aU._realLV end
         if aU._realAV then aV.AssemblyAngularVelocity = aU._realAV end
@@ -57422,32 +57410,24 @@ do
       return 0.2
     end
     aT._shouldVoidThisTick = LPH_NO_VIRTUALIZE(function(aV)
-      local aW = os.clock()
-      if aW < (aV._voidUntil or 0) then return true end
-      if not aV._cache.voidSpam then return false end
-      if aV._swapOnVoid then
-        aV._attackReadyAt = nil
-        if aW - aV._lastSwapAt >= aV._voidSwapInterval then
-          aV._lastSwapAt = aW
-          aV._swapOnVoid = false
-          aV._voidSwapInterval = aV:_randomVoidInterval()
-        end
-        return aV._swapOnVoid
+      local now = os.clock()
+      if now < (aV._voidUntil or 0) then return true end
+      if not aV._cache.voidSpam then
+        aV._vFlip = false
+        return false
       end
-      local ready = ak.CanShoot() and aW - aV._lastRemoteFire >= getRemoteCooldown()
-      if not aV._attackReadyAt then
-        if not ready then return true end
-        aV._attackReadyAt = aW
-        aV._lastSwapAt = aW
+      if now < (aV._vNext or 0) then return aV._vFlip == true end
+      aV._vFlip = not aV._vFlip
+      local vl = aV._voidLink
+      local hide, atk = 0.25, 0.1
+      if vl then
+        local okh, h = pcall(vl.Peek, vl, "hide")
+        local oka, a2 = pcall(vl.Peek, vl, "attack")
+        if okh and type(h) == "number" then hide = h end
+        if oka and type(a2) == "number" then atk = a2 end
       end
-      if aW - aV._lastSwapAt >= aV._voidSwapInterval then
-        aV._lastSwapAt = aW
-        aV._swapOnVoid = true
-        aV._attackReadyAt = nil
-        aV._voidSwapInterval = aV:_randomVoidInterval()
-        return true
-      end
-      return false
+      aV._vNext = now + (aV._vFlip and hide or (atk + 0.1))
+      return aV._vFlip
     end)
     function aT._getLoadout(aV)
       local aW, aX = {}, ak.GetLocalFighter()
@@ -57539,14 +57519,30 @@ do
       local part = parts and pickHeadHitbox(parts, aX) or aX
       local now = os.clock()
       local isKnife = item.Name == "Knife"
+      local rot = hrp.CFrame.Rotation
       local lv = hrp.CFrame.LookVector
       local fwd = Vector3.new(lv.X, 0, lv.Z)
       fwd = fwd.Magnitude > 0.01 and fwd.Unit or Vector3.new(0, 0, -1)
-      local back, up = 2.2, 1
-      if isKnife then back, up = 1.6, 0.8 end
       local base = hrp.Position
-      local spot = base - fwd * back + Vector3.new(0, up, 0)
-      if aV:_shieldCovers(aW, spot) then spot = base + fwd * back + Vector3.new(0, up, 0) end
+      local hasShield, held = aV:_shieldInfo(aW)
+      if hasShield then
+        local off = isKnife and 5 or 3
+        base = (CFrame.new(base) * rot * CFrame.new(0, 0, held and off or -off)).Position
+      end
+      local spot
+      if isKnife then
+        spot = base - fwd * 1.6 + Vector3.new(0, 0.8, 0)
+      else
+        spot = base + Vector3.new(0, 1, 2.2)
+      end
+      if aV:_shouldVoidThisTick() then
+        aV._desiredCF = aR(hrp.Position)
+        aV._pendingShot = nil
+        aV._settleUntil = now + 0.05
+        local STv = getgenv().__xoco_rageState
+        if STv then STv.kind = "void" end
+        return
+      end
       local sc = aV._mScatter
       if not sc or sc.t ~= part or now - sc.at >= 0.25 then
         local ang, rr = math.random() * 2 * math.pi, 0.2 + math.random() * 0.55
@@ -57563,15 +57559,16 @@ do
           aV._knifeReadyAt = now + 0.15
           ready = aV._knifeReadyAt
         end
-        if ready <= now then
+        if ready <= now and now >= (aV._settleUntil or 0) then
           aV._desiredCF = stand
           aV._pendingShot = {item = item, targetPart = part, origin = spot, aimPos = part.Position, melee = true, knife = true, hrp = hrp, player = player}
-        elseif ready - now <= 0.2 then
+        elseif ready - now <= 0.1 then
           aV._desiredCF = stand
           aV._pendingShot = nil
         else
           aV._desiredCF = aR(hrp.Position)
           aV._pendingShot = nil
+          aV._settleUntil = now + 0.05
           local STh = getgenv().__xoco_rageState
           if STh then STh.kind = "void" end
         end
@@ -57581,7 +57578,7 @@ do
       local inf = ar(ak.info)
       local cd = type(inf) == "table" and inf.AttackCooldown or nil
       cd = (type(cd) == "number" and cd > 0) and math.max(cd * 0.95, 0.03) or getRemoteCooldown()
-      if now - aV._lastRemoteFire >= cd then
+      if now - aV._lastRemoteFire >= cd and now >= (aV._settleUntil or 0) then
         aV._pendingShot = {item = item, targetPart = part, origin = spot, aimPos = part.Position, melee = true, hrp = hrp, player = player}
       else
         aV._pendingShot = nil
@@ -57681,9 +57678,10 @@ do
           aV._lastTarget = tp
           local vl = aV._voidLink
           if tp and vl then
-            aV._swapOnVoid = vl:Peek("cycle") ~= "Attack To Hide"
-            aV._lastSwapAt = os.clock()
-            aV._voidSwapInterval = aV:_randomVoidInterval()
+            local hideFirst = vl:Peek("cycle") ~= "Attack To Hide"
+            local hv, av2 = vl:Peek("hide"), vl:Peek("attack")
+            aV._vFlip = hideFirst
+            aV._vNext = os.clock() + (hideFirst and (type(hv) == "number" and hv or 0.25) or ((type(av2) == "number" and av2 or 0.1) + 0.1))
           end
         end
       end
@@ -57718,7 +57716,7 @@ do
         aV:_handleMelee(a1, a2)
         return
       end
-      local a5, a6 = ak.CanShoot(), os.clock() - aV._lastRemoteFire >= getRemoteCooldown()
+      local a5, a6 = ak.CanShoot(), os.clock() - aV._lastRemoteFire >= getRemoteCooldown() and os.clock() >= (aV._settleUntil or 0)
       if a4 and a5 then
         ensureAiming(a0)
         local a7, a8 = a2, a1
@@ -57739,6 +57737,7 @@ do
           local bd, be = aV:_shouldVoidThisTick(), nil
           if bd then
             ST.kind = "void"
+            aV._settleUntil = os.clock() + 0.05
             aV:_clearGlue()
             be = aR(aZ.Position)
           else
@@ -57828,19 +57827,9 @@ do
             end
             if not p2 then
               if count and RC.shieldSide ~= false then
-                p2 = (CFrame.new(P) * a9.CFrame.Rotation * CFrame.new(0, 0, count * 1.5)).Position + Vector3.new(0, height, 0)
+                p2 = (CFrame.new(P) * a9.CFrame.Rotation * CFrame.new(0, 0, count)).Position + Vector3.new(0, height, 0)
               else
                 p2 = P + Vector3.new(0, height, 0)
-              end
-            end
-            if aV:_shieldCovers(a8, p2) then
-              local alt = P + Vector3.new(0, math.max(height, 4), 0)
-              if aV:_shieldCovers(a8, alt) then
-                shieldBlocked = true
-                aV._skipUntil = aV._skipUntil or {}
-                aV._skipUntil[a8:GetPlayer()] = os.clock() + 0.4
-              else
-                p2, orig = alt, nil
               end
             end
             if mode ~= "In Wall" and not shieldBlocked then
@@ -57878,6 +57867,7 @@ do
             end
             if meleeNow then
               bd = true
+              aV._settleUntil = os.clock() + 0.05
               ST.kind = "void"
               aV:_clearGlue()
               be = aR(aZ.Position)
@@ -70874,7 +70864,7 @@ do
   local function __modImpl()
     local RC = {
       mode = "Above", height = 10, autoHeight = true, shieldSide = true,
-      prioExploit = true, avoidMelee = true, meleeDist = 10, avoidShield = true, shieldFront = 80, shieldBack = 60,
+      prioExploit = true, avoidMelee = true, meleeDist = 10,
       orbitRadius = 6, orbitSpeed = 120, orbitHeight = 6, orbitRandom = 0, orbitSpiral = false, orbitDir = "Clockwise",
       glueOffset = 2, glueSide = "Behind",
       wallRange = 150, wallStick = -1, wallHeight = -1, wallFlip = false, wallGlue = true, wallAI = false, wallLearn = false, wallTrainer = false, wallMinThick = 1
@@ -70954,8 +70944,6 @@ do
       reg("wallGlue", "wallGlue", {"In Wall"})
       link:Toggle("prioExploit", "Prioritize Exploiters", true):SetTip({title = "Prioritize Exploiters", body = "Targets players moving faster than 200 studs per second or hiding far outside the map first, and leads their movement further."})
       bind("prioExploit", "prioExploit")
-      link:Toggle("avoidShield", "Avoid Riot Shield", true):SetTip({title = "Avoid Riot Shield", body = "Skips the shot when your spot is inside the cone a Riot Shield covers, front when held and back when carried."})
-      bind("avoidShield", "avoidShield")
       local function apply()
         local on = true
         local t = getgenv().__xoco_rageToggle
@@ -71950,8 +71938,8 @@ do
       local function applyAtmo(o)
         setProp(o, "Color", NIGHT_C)
         setProp(o, "Decay", NIGHT_D)
-        setProp(o, "Density", 0.85)
-        setProp(o, "Offset", 1)
+        setProp(o, "Density", 0.06)
+        setProp(o, "Offset", 0.5)
         setProp(o, "Glare", 0)
         setProp(o, "Haze", 0)
       end
