@@ -56080,10 +56080,51 @@ do
   local function __modImpl()
     local aa, ab = a.cV(), a.ds()
     a.dr()
-    local ad, ae, af, ag = {"rapidFire", "noRecoil"}, {
+    local hk, RS, UIS, shotSt, uiSt, pk = a.n(), __S.RunService, __S.UserInputService, a.c7(), a.v(), a.g().peek
+    local function zeroLike(v)
+      if type(v) == "number" then
+        if v == 0 then return nil end
+        return 0
+      end
+      if typeof(v) == "Vector3" then
+        if v == Vector3.zero then return nil end
+        return Vector3.zero
+      end
+      if typeof(v) == "Vector2" then
+        if v == Vector2.zero then return nil end
+        return Vector2.zero
+      end
+      return nil
+    end
+    local function autoInput(v)
+      if type(v) ~= "table" then return nil end
+      if v.StartShooting == 0 then return nil end
+      local c = table.clone(v)
+      c.StartShooting = 0
+      return c
+    end
+    local ad, ae, af, ag = {"rapidFire", "noRecoil", "fullAuto"}, {
       rapidFire = {ShootCooldown = 0.03, QuickShotCooldown = 0.03},
-      noRecoil = {ShootRecoil = 0}
-    }, {rapidFire = "Rapid Fire", noRecoil = "No Recoil"}, {rapidFire = "Sets shoot cooldown to zero.", noRecoil = "Zeroes weapon recoil."}
+      noRecoil = {ShootRecoil = zeroLike, ShootCameraDisplacementRecoil = zeroLike, ShootCameraDisplacementRecoilWhileAiming = zeroLike},
+      fullAuto = {InputSpammingEnabled = autoInput}
+    }, {rapidFire = "Rapid Fire", noRecoil = "No Recoil", fullAuto = "Full Auto"}, {
+      rapidFire = "Sets shoot cooldown to zero.",
+      noRecoil = "Removes weapon recoil: item data, the camera kick and the viewmodel kick.",
+      fullAuto = "Hold fire to keep shooting any gun, semi-auto and burst included."
+    }
+    local function getClientItemClass()
+      local lp = __S.Players.LocalPlayer
+      local ps = lp and lp:FindFirstChild("PlayerScripts")
+      local m = ps and ps:FindFirstChild("Modules")
+      local c = m and m:FindFirstChild("ClientReplicatedClasses")
+      local f = c and c:FindFirstChild("ClientFighter")
+      local ci = f and f:FindFirstChild("ClientItem")
+      if not ci then return nil end
+      local okId = pcall(setthreadidentity, 2)
+      local ok, cls = pcall(require, ci)
+      if okId then pcall(setthreadidentity, 8) end
+      return ok and cls or nil
+    end
     local function setInfoField(ah, ai, aj)
       local ak = isreadonly(ah)
       if ak then setreadonly(ah, false) end
@@ -56098,6 +56139,9 @@ do
       setmetatable(aj, ah)
       aj._enabled = {}
       aj._originals = {}
+      aj._liveOrig = setmetatable({}, {__mode = "k"})
+      aj._hooks = {}
+      aj._lastAuto = 0
       local ak = table.clone(ad)
       table.sort(ak, function(al, am)
         return #af[al] < #af[am]
@@ -56134,10 +56178,96 @@ do
         local an = {}
         al[am] = an
         for ao, ap in pairs(ak) do
-          an[ao] = {value = am[ao]}
-          setInfoField(am, ao, ap)
+          local cur = am[ao]
+          local nv = ap
+          if type(ap) == "function" then nv = ap(cur) end
+          if nv ~= nil then
+            an[ao] = {value = cur}
+            pcall(setInfoField, am, ao, nv)
+          end
         end
       end)
+      ai:_syncExtras()
+    end
+    function ah._live(ai)
+      local inf = pk(shotSt.info)
+      if type(inf) == "table" then
+        local rec = ai._liveOrig[inf]
+        if not rec then
+          rec = {}
+          ai._liveOrig[inf] = rec
+        end
+        for name, on in pairs(ai._enabled) do
+          local fields = on and ae[name]
+          if fields then
+            for field, want in pairs(fields) do
+              local cur = inf[field]
+              local nv = want
+              if type(want) == "function" then
+                nv = want(cur)
+              elseif cur == want then
+                nv = nil
+              end
+              if nv ~= nil then
+                if rec[field] == nil then rec[field] = {value = cur} end
+                pcall(setInfoField, inf, field, nv)
+              end
+            end
+          end
+        end
+      end
+      if ai._enabled.fullAuto and not pk(uiSt.isOpen) and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) and os.clock() - ai._lastAuto >= 0.02 then
+        if shotSt.IsGun() and shotSt.CanFire() and shotSt.FireInput() then ai._lastAuto = os.clock() end
+      end
+    end
+    function ah._liveRestore(ai)
+      for inf, rec in pairs(ai._liveOrig) do
+        for field, o in pairs(rec) do
+          pcall(setInfoField, inf, field, o.value)
+        end
+      end
+      ai._liveOrig = setmetatable({}, {__mode = "k"})
+    end
+    function ah._syncExtras(ai)
+      local need = ai._enabled.noRecoil or ai._enabled.fullAuto or ai._enabled.rapidFire
+      if need and not ai._liveConn then
+        ai._liveConn = RS.Heartbeat:Connect(LPH_NO_VIRTUALIZE(function() ai:_live() end))
+      elseif not need and ai._liveConn then
+        ai._liveConn:Disconnect()
+        ai._liveConn = nil
+        ai:_liveRestore()
+      end
+      if ai._enabled.noRecoil then
+        if #ai._hooks == 0 then
+          local vm = aa.GetModule("ClientViewModel")
+          local fn = vm and rawget(vm, "ApplyRecoil")
+          if type(fn) == "function" then
+            local ok = pcall(function()
+              local orig
+              orig = hk.add(fn, LPH_NO_VIRTUALIZE(function(...)
+                if ai._enabled.noRecoil then return end
+                return orig(...)
+              end))
+            end)
+            if ok then ai._hooks[#ai._hooks + 1] = fn end
+          end
+          local cls = getClientItemClass()
+          local rf = cls and rawget(cls, "_Recoil")
+          if type(rf) == "function" then
+            local ok = pcall(function()
+              local orig
+              orig = hk.add(rf, LPH_NO_VIRTUALIZE(function(self, mult, ...)
+                if ai._enabled.noRecoil then return orig(self, 0, ...) end
+                return orig(self, mult, ...)
+              end))
+            end)
+            if ok then ai._hooks[#ai._hooks + 1] = rf end
+          end
+        end
+      elseif #ai._hooks > 0 then
+        for _, fn in ipairs(ai._hooks) do pcall(hk.restore, fn) end
+        ai._hooks = {}
+      end
     end
     function ah.DisablePatch(ai, aj)
       if not ai._enabled[aj] then return end
@@ -56146,10 +56276,11 @@ do
       if not ak then return end
       for al, am in pairs(ak) do
         for an, ao in pairs(am) do
-          setInfoField(al, an, ao.value)
+          pcall(setInfoField, al, an, ao.value)
         end
       end
       ai._originals[aj] = nil
+      ai:_syncExtras()
     end
     function ah.Destroy(ai)
       for aj, ak in pairs(ad) do
@@ -56583,7 +56714,7 @@ do
       end
       return ax
     end
-    local aw, ax, az, aA, aB, aG, aH, aI, aJ, aK, aM = utf8.char(2), "̰", {Primary = 1, Secondary = 2, Melee = 3}, {"Primary", "Secondary", "Melee"}, {"Reload", "Switch", "Swap Or Reload"}, utf8.char(1), utf8.char(0), utf8.char(1), utf8.char(2), utf8.char(3), LPH_NO_VIRTUALIZE(function(aM)
+    local aw, ax, az, aA, aB, aG, aH, aI, aJ, aK, aM = utf8.char(2), "̰", {Primary = 1, Secondary = 2, Melee = 3}, {"Primary", "Secondary", "Melee", "Knife"}, {"Reload", "Switch", "Swap Or Reload"}, utf8.char(1), utf8.char(0), utf8.char(1), utf8.char(2), utf8.char(3), LPH_NO_VIRTUALIZE(function(aM)
       local aN, aO, aP = aM:ToOrientation()
       return {
         [utf8.char(0)] = aM.X,
@@ -56609,6 +56740,19 @@ do
         return aN.ShootCooldown * 0.9
       end
       return 0.08
+    end
+    local enumCache = {}
+    local function getNamedEnum(name)
+      local cached = enumCache[name]
+      if cached ~= nil then return cached end
+      local lib = aj.GetModule("EnumLibrary")
+      if not lib or not rawget(lib, "_enum_builder_complete") then return nil end
+      local ok, v = pcall(function() return lib:ToEnum(name, true) end)
+      if ok and v ~= nil then
+        enumCache[name] = v
+        return v
+      end
+      return nil
     end
     local aN
     local function getStartShootingEnum()
@@ -56800,10 +56944,12 @@ do
         local aW = ar(ai.hrp)
         if aW then aU:_installHrpHook(aW) end
         if not aU._tickConn then
-          aU._tickConn = aa.PreRender:Connect(LPH_NO_VIRTUALIZE(function(aX)
+          pcall(aa.UnbindFromRenderStep, aa, "xocoRageStep")
+          aa:BindToRenderStep("xocoRageStep", Enum.RenderPriority.First.Value, LPH_NO_VIRTUALIZE(function(aX)
             aU:_restoreDisplace()
             aU:_tick(aX)
           end))
+          aU._tickConn = {Disconnect = function() pcall(aa.UnbindFromRenderStep, aa, "xocoRageStep") end}
         end
         if not aU._steppedConn then
           aU._steppedConn = aa.Heartbeat:Connect(LPH_NO_VIRTUALIZE(function()
@@ -56904,6 +57050,81 @@ do
       local ex = aU._exploit
       local f = ex and ex.flag[pl]
       return f ~= nil and f > os.clock()
+    end
+    function aT._predict(aU, bb, headPos)
+      local hrp = ar(bb.hrp)
+      if not hrp then return Vector3.zero end
+      local now = os.clock()
+      local hists = aU._hist
+      if not hists then
+        hists = setmetatable({}, {__mode = "k"})
+        aU._hist = hists
+      end
+      local h = hists[bb]
+      local pos = hrp.Position
+      if not h or #h == 0 or (pos - h[#h].p).Magnitude > 60 or now - h[#h].t > 0.3 then
+        h = {{p = pos, t = now}}
+        hists[bb] = h
+      end
+      if now - h[#h].t >= 0.012 then
+        h[#h + 1] = {p = pos, t = now}
+        if #h > 12 then table.remove(h, 1) end
+      end
+      local n = #h
+      local function vel(i, j)
+        local dt = h[j].t - h[i].t
+        if dt < 0.02 then return nil, nil end
+        return (h[j].p - h[i].p) / dt, (h[i].t + h[j].t) * 0.5
+      end
+      local v1, t1 = vel(math.max(1, n - 4), n)
+      local v0, t0 = vel(math.max(1, n - 9), math.max(1, n - 4))
+      if not v1 then
+        local okv, av = pcall(ar, bb.velocity)
+        v1 = (okv and typeof(av) == "Vector3") and av or Vector3.zero
+      end
+      local okp, ping = pcall(function()
+        return __S.Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+      end)
+      local T = (okp and type(ping) == "number" and ping or 60) / 2000 + 0.03
+      do
+        local inf = ar(ak.info)
+        local sp = type(inf) == "table" and (inf.ProjectileSpeed or inf.ProjectileVelocity or inf.Speed) or nil
+        local cam = ac.CurrentCamera
+        if type(sp) == "number" and sp > 20 and cam then
+          T = T + math.min((headPos - cam.CFrame.Position).Magnitude / sp, 0.35)
+        end
+      end
+      T = math.clamp(T, 0.03, 0.45)
+      local v1h = Vector3.new(v1.X, 0, v1.Z)
+      local disp = v1h * T
+      local factor = 1
+      if v0 and t0 and t1 and t1 > t0 then
+        local v0h = Vector3.new(v0.X, 0, v0.Z)
+        local acc = (v1h - v0h) / (t1 - t0)
+        if acc.Magnitude > 80 then acc = acc.Unit * 80 end
+        disp = disp + acc * (0.25 * T * T)
+        if v1h.Magnitude > 4 and v0h.Magnitude > 4 and v1h.Unit:Dot(v0h.Unit) < 0.25 then factor = 0.3 end
+      end
+      disp = disp * factor
+      if math.abs(v1.Y) >= 2.5 then
+        local dy = v1.Y * T - 0.5 * workspace.Gravity * T * T
+        disp = disp + Vector3.new(0, math.clamp(dy, -5, 5), 0)
+      end
+      local capD = aU:_isFlagged(bb:GetPlayer()) and 40 or 10
+      if disp.Magnitude > capD then disp = disp.Unit * capD end
+      if disp.Magnitude > 0.05 then
+        local rp = aU._predRP
+        if not rp then
+          rp = RaycastParams.new()
+          rp.FilterType = Enum.RaycastFilterType.Exclude
+          rp.IgnoreWater = true
+          aU._predRP = rp
+        end
+        rp.FilterDescendantsInstances = {at.Character, ar(bb.character)}
+        local hit = ac:Raycast(headPos, disp, rp)
+        if hit then disp = (hit.Position - headPos) * 0.85 end
+      end
+      return disp
     end
     function aT._pickTarget(aU)
       local aV, aW = ar(ai.team), ac.CurrentCamera
@@ -57027,7 +57248,7 @@ do
       local aY
       if aV.melee then
         if not (aV.hrp and aV.hrp.Parent) then return end
-        aY = aU:_fireMelee(aV.item, aW, aV.hrp)
+        aY = aU:_fireMelee(aV.item, aW, aV.hrp, aV.origin, aV.knife)
       else
         aY = aU:_fireAt(aV.item, aW, aV.origin, aV.lead and (aW.Position + aV.lead) or aV.aimPos, aV.manip)
         local wn = aV.item and aV.item.Name
@@ -57068,19 +57289,62 @@ do
       ak.NotifyFired()
       return true
     end
-    function aT._fireMelee(aU, aV, aW, aX)
+    function aT._fireMelee(aU, aV, aW, aX, aOrigin, aKnife)
       local aY = ak._useItemRemote or getUseItemRemote()
       if not aY then return false end
-      local aZ = getStartShootingEnum()
-      if not aZ then return false end
       local a_ = aV:Get("ObjectID")
       if a_ == nil then return false end
-      local a0 = aS(aW)
-      local a1 = a0 - aX.CFrame.LookVector * 4
-      local a2, a3 = CFrame.lookAt(a1, a0), aW.CFrame:ToObjectSpace(CFrame.new(a0))
-      local a4 = {[aG] = {[aH] = aM(a2), [aI] = aM(a2), [aJ] = aW, [aK] = aM(a3)}, [aw] = "̰"}
-      aY:FireServer(a_, aZ, a4, nil)
+      local prefix = aKnife and "HeavyAttack" or "Attack"
+      local nums = aU._atkNums
+      if not nums then
+        nums = setmetatable({}, {__mode = "k"})
+        aU._atkNums = nums
+      end
+      local keys = 0
+      pcall(function() keys = #aV.ViewModel:GetAnimationKeys(prefix) end)
+      if keys < 1 then keys = 1 end
+      local num = ((nums[aV] and nums[aV][prefix] or 0) % keys) + 1
+      nums[aV] = nums[aV] or {}
+      nums[aV][prefix] = num
+      local animEnum = getNamedEnum(prefix .. num)
+      local startEnum = getNamedEnum(aKnife and "StartAiming" or "StartShooting") or getStartShootingEnum()
+      if not startEnum then return false end
+      local packet
+      if aKnife then
+        if animEnum == nil then return false end
+        local tf = aW.CFrame * CFrame.new(0, 0, 3)
+        packet = {
+          [aG] = {
+            [aH] = aM(tf),
+            [aI] = aM(tf + Vector3.one * 0.01),
+            [aJ] = aW,
+            [aK] = aM(CFrame.new(math.random() * 0.1, math.random() * 0.1, math.random() * 0.1))
+          },
+          [aw] = animEnum
+        }
+      else
+        local a0 = aS(aW)
+        local from = aOrigin or (a0 - aX.CFrame.LookVector * 4)
+        local a2 = CFrame.lookAt(from, a0)
+        local a3 = aW.CFrame:ToObjectSpace(CFrame.new(a0))
+        packet = {
+          [aG] = {[aH] = aM(a2), [aI] = aM(a2 + Vector3.one * 0.01), [aJ] = aW, [aK] = aM(a3)},
+          [aw] = animEnum or "̰"
+        }
+      end
+      aY:FireServer(a_, startEnum, packet, nil)
       aU._lastRemoteFire = os.clock()
+      if aKnife then
+        local cd
+        pcall(function() cd = aV.Info.HeavyAttackCooldown end)
+        if type(cd) ~= "number" then
+          local lib = aj.GetModule("ItemLibrary")
+          local li = lib and rawget(lib, "Items")
+          local inf = type(li) == "table" and li[aV.Name] or nil
+          cd = type(inf) == "table" and inf.HeavyAttackCooldown or nil
+        end
+        aU._knifeReadyAt = os.clock() + (type(cd) == "number" and cd or 1.2) * 0.75
+      end
       ak.NotifyFired()
       return true
     end
@@ -57191,6 +57455,7 @@ do
       if not a_ then return aW end
       for a0, a1 in pairs(aY) do
         local a2 = a_[a1.Name]
+        if a1.Name == "Knife" then aW.Knife = {item = a1, isGun = false, ammo = 0, reserve = 0} end
         local a3 = a2 and az[a2.Class]
         if not a3 then continue end
         local a4, a5, a6 = a2.Type == "Gun", 0, 0
@@ -57219,7 +57484,7 @@ do
         aY = false
       end
       for a0, a1 in pairs(aW) do
-        local a2 = az[a1]
+        local a2 = az[a1] or a1
         local a3 = a2 and aX[a2]
         if not a3 then continue end
         if a3.isGun and a3.ammo <= 0 then
@@ -57233,6 +57498,18 @@ do
       end
       end
       if not aZ then return end
+      if aZ == "Knife" then
+        local fz = ak.GetLocalFighter()
+        local eq = fz and fz.EquippedItem
+        if not (eq and eq.Name == "Knife") then
+          if os.clock() - (aV._lastEquipAt or 0) < 0.35 then return end
+          aV._lastEquipAt = os.clock()
+          local idx
+          pcall(function() idx = aX.Knife.item.Data.ItemIndex end)
+          ak.EquipSlot(idx or 3)
+        end
+        return
+      end
       if ak.GetEquippedSlot() ~= aZ then
         if os.clock() - (aV._lastEquipAt or 0) < 0.35 then return end
         aV._lastEquipAt = os.clock()
@@ -57242,32 +57519,66 @@ do
       if a_ and not ar(ak.reloading) and not ak.HasAmmo() then ak.Reload() end
     end
     function aT._handleMelee(aV, aW, aX)
-      local aY = (ar(aW.hrp))
-      if not aY then
+      local hrp = ar(aW.hrp)
+      if not hrp then
         aV._pendingShot = nil
         aV._desiredCF = nil
         return
       end
-      local aZ = ak.GetLocalFighter()
-      local a_ = aZ and aZ.EquippedItem
-      if not a_ then
+      local fighter = ak.GetLocalFighter()
+      local item = fighter and fighter.EquippedItem
+      if not item then
         aV._pendingShot = nil
         return
       end
-      local a0 = ar(aW.parts)
-      local a1, a2 = a0 and pickHeadHitbox(a0, aX) or aX, aY.CFrame.Position
-      local a3 = a2 - aY.CFrame.LookVector * 4
-      aV._desiredCF = CFrame.lookAt(a3, a2)
-      if os.clock() - aV._lastRemoteFire >= getRemoteCooldown() then
-        aV._pendingShot = {
-          item = a_,
-          targetPart = a1,
-          origin = a3,
-          aimPos = a1.Position,
-          melee = true,
-          hrp = aY,
-          player = aW:GetPlayer()
-        }
+      local parts = ar(aW.parts)
+      local part = parts and pickHeadHitbox(parts, aX) or aX
+      local now = os.clock()
+      local isKnife = item.Name == "Knife"
+      local lv = hrp.CFrame.LookVector
+      local fwd = Vector3.new(lv.X, 0, lv.Z)
+      fwd = fwd.Magnitude > 0.01 and fwd.Unit or Vector3.new(0, 0, -1)
+      local back, up = 2.2, 1
+      if isKnife then back, up = 1.6, 0.8 end
+      local base = hrp.Position
+      local spot = base - fwd * back + Vector3.new(0, up, 0)
+      if aV:_shieldCovers(aW, spot) then spot = base + fwd * back + Vector3.new(0, up, 0) end
+      local sc = aV._mScatter
+      if not sc or sc.t ~= part or now - sc.at >= 0.25 then
+        local ang, rr = math.random() * 2 * math.pi, 0.2 + math.random() * 0.55
+        sc = {t = part, at = now, off = Vector3.new(math.cos(ang) * rr, (math.random() - 0.5) * 0.4, math.sin(ang) * rr)}
+        aV._mScatter = sc
+      end
+      spot = spot + sc.off
+      local stand = CFrame.lookAt(spot, Vector3.new(base.X, spot.Y, base.Z))
+      local player = aW:GetPlayer()
+      if isKnife then
+        local ready = aV._knifeReadyAt or 0
+        if aV._knifeTarget ~= part and ready < now then
+          aV._knifeTarget = part
+          aV._knifeReadyAt = now + 0.15
+          ready = aV._knifeReadyAt
+        end
+        if ready <= now then
+          aV._desiredCF = stand
+          aV._pendingShot = {item = item, targetPart = part, origin = spot, aimPos = part.Position, melee = true, knife = true, hrp = hrp, player = player}
+        elseif ready - now <= 0.2 then
+          aV._desiredCF = stand
+          aV._pendingShot = nil
+        else
+          aV._desiredCF = aR(hrp.Position)
+          aV._pendingShot = nil
+          local STh = getgenv().__xoco_rageState
+          if STh then STh.kind = "void" end
+        end
+        return
+      end
+      aV._desiredCF = stand
+      local inf = ar(ak.info)
+      local cd = type(inf) == "table" and inf.AttackCooldown or nil
+      cd = (type(cd) == "number" and cd > 0) and math.max(cd * 0.95, 0.03) or getRemoteCooldown()
+      if now - aV._lastRemoteFire >= cd then
+        aV._pendingShot = {item = item, targetPart = part, origin = spot, aimPos = part.Position, melee = true, hrp = hrp, player = player}
       else
         aV._pendingShot = nil
       end
@@ -57416,20 +57727,7 @@ do
         local b, ba, bb = false, nil, nil
         if a9 then ba = a9.Position end
         bb = a7.Position
-        local lead = Vector3.zero
-        do
-          local okv, vel = pcall(ar, a8.velocity)
-          if okv and typeof(vel) == "Vector3" then
-            local okp, ping = pcall(function()
-              return __S.Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-            end)
-            local leadT = math.clamp((okp and type(ping) == "number" and ping or 60) / 2000 + 0.03, 0.03, 0.22)
-            local hv = Vector3.new(vel.X, 0, vel.Z) * leadT
-            local capD = aV:_isFlagged(a8:GetPlayer()) and 40 or 8
-            if hv.Magnitude > capD then hv = hv.Unit * capD end
-            lead = hv
-          end
-        end
+        local lead = aV:_predict(a8, bb)
         bb = bb + lead
         local bc
         local shieldBlocked = false
@@ -57548,7 +57846,11 @@ do
                 sc = {target = a8, at = nowS, off = Vector3.new(math.cos(ang) * rr, (math.random() - 0.5) * 1.5, math.sin(ang) * rr)}
                 aV._scatter = sc
               end
-              local jp = p2 + sc.off + Vector3.new(-5 + math.random() * 15, 0, (math.random() - 0.5) * 15)
+              local jv = Vector3.zero
+              if aV:_isFlagged(a8:GetPlayer()) then
+                jv = Vector3.new(-5 + math.random() * 15, 0, (math.random() - 0.5) * 15)
+              end
+              local jp = p2 + sc.off + jv
               if workspace:Raycast(p2, jp - p2, rp) == nil and workspace:Raycast(jp, P - jp, rp) == nil then
                 p2, orig = jp, nil
               end
@@ -59742,6 +60044,7 @@ do
         body = "Lets you swing melee weapons without the delay between hits."
       })
       an._melee = false
+      an._meleeOrig = setmetatable({}, {__mode = "k"})
       an._ability = false
       an._connection = nil
       an._uiHookTarget = nil
@@ -59758,7 +60061,27 @@ do
     al._apply = LPH_NO_VIRTUALIZE(function(am)
       local an = ai(ag.item)
       if type(an) ~= "table" then return end
-      if am._melee and rawget(an, "_attack_cooldown") ~= nil then an._attack_cooldown = 0 end
+      if am._melee then
+        for _, f in ipairs({"_attack_cooldown", "_heavy_attack_cooldown", "_quick_attack_cooldown", "_melee_cooldown"}) do
+          if rawget(an, f) ~= nil then an[f] = 0 end
+        end
+        local inf = rawget(an, "Info") or an.Info
+        if type(inf) == "table" then
+          local rec = am._meleeOrig[inf]
+          if not rec then
+            rec = {}
+            am._meleeOrig[inf] = rec
+          end
+          for _, f in ipairs({"AttackCooldown", "HeavyAttackCooldown", "QuickAttackCooldown"}) do
+            local cur = inf[f]
+            if type(cur) == "number" then
+              if rec[f] == nil then rec[f] = cur end
+              local want = math.max(rec[f] * 0.15, 0.02)
+              if cur ~= want then pcall(function() inf[f] = want end) end
+            end
+          end
+        end
+      end
       if am._ability then
         for ao, ap in pairs(aj) do
           if rawget(an, ap) ~= nil then an[ap] = 0 end
@@ -59782,7 +60105,16 @@ do
         am._uiHookTarget = nil
       end
     end
+    function al._restoreMelee(am)
+      for inf, rec in pairs(am._meleeOrig) do
+        for f, v in pairs(rec) do
+          pcall(function() inf[f] = v end)
+        end
+      end
+      am._meleeOrig = setmetatable({}, {__mode = "k"})
+    end
     function al._sync(am)
+      if not am._melee then am:_restoreMelee() end
       local an = am._melee or am._ability
       if an then
         if not am._connection then
@@ -59801,6 +60133,7 @@ do
         am._connection:Disconnect()
         am._connection = nil
       end
+      am:_restoreMelee()
       if am._uiHookTarget then
         af.restore(am._uiHookTarget)
         am._uiHookTarget = nil
@@ -71592,7 +71925,93 @@ do
         end
       }
     end
+    local function skyTakeover()
+      local Lighting = __S.Lighting
+      local NIGHT_C, NIGHT_D = Color3.fromRGB(18, 24, 50), Color3.fromRGB(3, 5, 16)
+      local saved, conns, made = {}, {}, {}
+      local active, applying = true, false
+      local function setProp(obj, prop, val)
+        local rec = saved[obj]
+        if not rec then
+          rec = {}
+          saved[obj] = rec
+        end
+        if rec[prop] == nil then rec[prop] = obj[prop] end
+        if obj[prop] ~= val then
+          applying = true
+          pcall(function() obj[prop] = val end)
+          applying = false
+        end
+      end
+      local function applyAtmo(o)
+        setProp(o, "Color", NIGHT_C)
+        setProp(o, "Decay", NIGHT_D)
+        setProp(o, "Density", 0.85)
+        setProp(o, "Offset", 1)
+        setProp(o, "Glare", 0)
+        setProp(o, "Haze", 0)
+      end
+      local function applySky(o)
+        setProp(o, "StarCount", 3500)
+        setProp(o, "SunAngularSize", 0)
+        setProp(o, "CelestialBodiesShown", true)
+      end
+      local function applyLighting()
+        setProp(Lighting, "ClockTime", 0)
+        if Lighting.FogEnd < 100000 then setProp(Lighting, "FogEnd", 1000000) end
+      end
+      local function guard(obj, props, fn)
+        for _, pr in ipairs(props) do
+          conns[#conns + 1] = obj:GetPropertyChangedSignal(pr):Connect(function()
+            if active and not applying then fn(obj) end
+          end)
+        end
+      end
+      local ATMO_P = {"Color", "Decay", "Density", "Offset", "Glare", "Haze"}
+      local SKY_P = {"StarCount", "SunAngularSize", "CelestialBodiesShown"}
+      local function hook(o)
+        if o:IsA("Atmosphere") then
+          applyAtmo(o)
+          guard(o, ATMO_P, applyAtmo)
+        elseif o:IsA("Sky") then
+          applySky(o)
+          guard(o, SKY_P, applySky)
+        end
+      end
+      local hasAtmo = false
+      for _, o in ipairs(Lighting:GetChildren()) do
+        if o:IsA("Atmosphere") then hasAtmo = true end
+        hook(o)
+      end
+      if not hasAtmo then
+        local o = Instance.new("Atmosphere")
+        o.Name = "xocoAtmo"
+        o.Parent = Lighting
+        made[#made + 1] = o
+        hook(o)
+      end
+      applyLighting()
+      guard(Lighting, {"ClockTime", "FogEnd"}, applyLighting)
+      conns[#conns + 1] = Lighting.ChildAdded:Connect(function(o)
+        if active then
+          task.defer(function()
+            if active and o.Parent == Lighting then hook(o) end
+          end)
+        end
+      end)
+      return function()
+        active = false
+        for _, c in ipairs(conns) do c:Disconnect() end
+        for obj, rec in pairs(saved) do
+          for prop, val in pairs(rec) do
+            pcall(function() obj[prop] = val end)
+          end
+        end
+        for _, o in ipairs(made) do pcall(function() o:Destroy() end) end
+      end
+    end
     local function buildAurora(folder)
+      local restoreSky = skyTakeover()
       local function NK(t, v) return NumberSequenceKeypoint.new(t, math.clamp(v, 0, 1)) end
       local anchor = mkPart(folder)
       local green, teal, violet, pink, red = Color3.fromRGB(80, 255, 150), Color3.fromRGB(55, 215, 235), Color3.fromRGB(150, 100, 255), Color3.fromRGB(255, 110, 205), Color3.fromRGB(255, 70, 110)
@@ -71762,7 +72181,7 @@ do
             o.b.Color = ColorSequence.new(violet:Lerp(teal, 0.3), pink:Lerp(red, 0.4))
           end
         end,
-        destroy = function() end
+        destroy = function() restoreSky() end
       }
     end
     function M.new(link)
