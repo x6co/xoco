@@ -58063,6 +58063,8 @@ do
       if a4 then
         local okp, pl = pcall(function() return a1:GetPlayer() end)
         ST.name = okp and pl and ((pl.DisplayName ~= "" and pl.DisplayName) or pl.Name) or "target"
+        local okd, dd = pcall(function() return (aZ.Position - a2.Position).Magnitude end)
+        ST.dist = okd and dd or nil
       end
       aV:_applyGlue()
       aV:_manageWeapon()
@@ -58671,12 +58673,17 @@ do
     end
     function am._resolveWeapon(an, ao, ap, aq)
       local ar = an._prefs[aq]
+      local function canUse(name)
+        local ok, r = pcall(ao.CanUseWeapon, ao, name)
+        if ok then return r == true end
+        return true
+      end
       if ar and ar ~= "Auto" and ar ~= "Random" then
-        if ao:CanUseWeapon(ar) == true then return ar end
+        if canUse(ar) then return ar end
       end
       local as = {}
       for at, au in pairs(ap) do
-        if type(au) == "table" and au.Class == aq and at ~= "MISSING_WEAPON" and ao:CanUseWeapon(at) == true then
+        if type(au) == "table" and au.Class == aq and at ~= "MISSING_WEAPON" and canUse(at) then
           as[#as + 1] = at
         end
       end
@@ -72034,6 +72041,7 @@ do
     end
     function M.new(link)
       link:Toggle("enabled", "Enable Indicator", true)
+      link:Toggle("showDist", "Show Distance", false):SetTip({title = "Show Distance", body = "Adds how far away the target is, in studs, to the indicator."})
       link:Slider("bg", "Background Opacity", 65, 0, 100, 1, nil, "%")
       link:Slider("size", "Text Size", 15, 10, 28, 1, nil, "px")
       link:Slider("yoff", "Vertical Offset", 70, -400, 400, 1, nil, "px")
@@ -72048,6 +72056,9 @@ do
             state, txt = "void", "Voiding"
           elseif ST.kind == "attack" then
             state, txt = "attack", "Attacking  \226\128\162  " .. tostring(ST.name or "target")
+            if link:Peek("showDist") == true and type(ST.dist) == "number" then
+              txt = txt .. "  \226\128\162  " .. string.format("%.0f", ST.dist) .. " studs"
+            end
           end
         end
         hud.set(show, state, txt, link:Peek("size") or 15, (link:Peek("bg") or 65) / 100, link:Peek("yoff") or 70)
@@ -73096,7 +73107,7 @@ do
         })
       end
       for i = 1, NPAN do
-        local idx = mkSeg(120, 210)
+        local idx = mkSeg(190, 340)
         local part = aPl[idx]
         part.Material = Enum.Material.SmoothPlastic
         part.Transparency = 1
@@ -73143,7 +73154,7 @@ do
           gr.Parent = f
           strips[K] = {f = f, gr = gr, x = x, wide = wide, alt = (not wide) and math.random() < 0.2, env = math.sin(math.pi * math.clamp(x, 0.02, 0.98)) ^ 0.5, sp = rnd(0.3, 1.2), ph = rnd(0, 6.28), bot = bot}
         end
-        panels[i] = {idx = idx, az = (i / NPAN - 0.5) * math.rad(290), ph = rnd(0, 6.28), haze = haze, hgr = hgr, strips = strips, R = 410 + rnd(-8, 8)}
+        panels[i] = {idx = idx, az = (i / NPAN - 0.5) * math.rad(290), ph = rnd(0, 6.28), haze = haze, hgr = hgr, strips = strips, R = 400 + rnd(-8, 8)}
       end
       local stars = {}
       local function addStar(dir, size, col, sp)
@@ -73296,7 +73307,7 @@ do
             local R = pn.R + math.sin(az * 3 + t * 0.12) * 18
             local sway = math.sin(az * 2.2 + t * 0.22) * 40 + math.sin(az * 5.1 - t * 0.31) * 16
             local side = Vector3.new(math.cos(az), 0, math.sin(az))
-            local yb = 175 + math.sin(az * 2.1 + t * 0.15) * 34 + math.sin(az * 5 - t * 0.3) * 16
+            local yb = 200 + math.sin(az * 2.1 + t * 0.15) * 40 + math.sin(az * 5 - t * 0.3) * 18
             local pos = C + Vector3.new(math.sin(az) * R, 0, -math.cos(az) * R) + side * sway + Vector3.new(0, yb, 0)
             local yaw = math.cos(az * 2.2 + t * 0.22) * 0.18
             aCl[pn.idx] = CFrame.lookAt(pos, Vector3.new(C.X, pos.Y, C.Z)) * CFrame.Angles(0, yaw, 0)
