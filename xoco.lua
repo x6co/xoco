@@ -1,11 +1,24 @@
+local __S = setmetatable({}, {
+  __index = function(t, k)
+    local ok, v = pcall(function()
+      local svc = game:GetService(k)
+      return cloneref and cloneref(svc) or svc
+    end)
+    if not ok then v = nil end
+    rawset(t, k, v)
+    return v
+  end
+})
+for _, __n in ipairs({"AssetService", "AvatarEditorService", "ChangeHistoryService", "CollectionService", "ContentProvider", "ContextActionService", "CoreGui", "GuiService", "HttpService", "InsertService", "Lighting", "LogService", "MarketplaceService", "Players", "ReplicatedStorage", "RunService", "ScriptContext", "SoundService", "Stats", "TextService", "TweenService", "UserInputService", "Workspace"}) do
+  local _ = __S[__n]
+end
 do
-local Workspace = game:GetService("Workspace")
-local UIS = game:GetService("UserInputService")
-local RS = game:GetService("RunService")
+local Workspace = __S.Workspace
+local UIS = __S.UserInputService
+local RS = __S.RunService
 local C3 = Color3.fromRGB
-
 local E = {
-	enabled = false, local_player = false, teammates = false, refresh = 60, font = "Plex", font_size = 13, health_bar_pos = "Left",
+	enabled = false, local_player = false, teammates = false, refresh = 60, font = "Plex", font_size = 16, health_bar_pos = "Left",
 	box = true, box_type = "Full", box_color_a = C3(255, 255, 255), box_color_b = C3(0, 0, 0), box_transparency_a = 0, box_transparency_b = 0,
 	box_glow = false, box_glow_color_a = C3(155, 150, 219), box_glow_color_b = C3(100, 100, 200), box_glow_transparency_a = 0.35, box_glow_transparency_b = 0.5,
 	box_fill = false, box_fill_color_a = C3(155, 150, 219), box_fill_color_b = C3(60, 60, 120), box_fill_transparency_a = 0.85, box_fill_transparency_b = 0.9,
@@ -25,14 +38,12 @@ local E = {
 	world = false, world_name = true, world_name_color = C3(255, 255, 255), world_distance = true, world_distance_color = C3(200, 200, 200), world_scale = 25,
 	world_list = { "Grenade", "Molotov", "Satchel", "Flashbang", "Smoke Grenade", "Subspace Tripmine" },
 }
-
 local FONTS = { UI = 0, System = 1, Plex = 2, Monospace = 3 }
 local DrawLib = (typeof(Drawing) == "table" or typeof(Drawing) == "userdata") and Drawing or nil
 local camera = Workspace.CurrentCamera
 local pool, extras, conns = {}, {}, {}
 local sync
 local lastRender, destroyed = 0, false
-
 local function mk(kind, props)
 	if not DrawLib then return nil end
 	local ok, o = pcall(DrawLib.new, kind)
@@ -43,7 +54,6 @@ local function mk(kind, props)
 end
 local function setv(o, v) if o then o.Visible = v end end
 local function lerpC(a, b, t) return a:Lerp(b, math.clamp(t, 0, 1)) end
-
 local SKEL = {
 	{ "Head", "UpperTorso" }, { "UpperTorso", "LowerTorso" },
 	{ "UpperTorso", "LeftUpperArm" }, { "LeftUpperArm", "LeftLowerArm" }, { "LeftLowerArm", "LeftHand" },
@@ -51,7 +61,6 @@ local SKEL = {
 	{ "LowerTorso", "LeftUpperLeg" }, { "LeftUpperLeg", "LeftLowerLeg" }, { "LeftLowerLeg", "LeftFoot" },
 	{ "LowerTorso", "RightUpperLeg" }, { "RightUpperLeg", "RightLowerLeg" }, { "RightLowerLeg", "RightFoot" },
 }
-
 local espGui
 local function getGui()
 	if espGui and espGui.Parent then return espGui end
@@ -64,14 +73,13 @@ local function getGui()
 	pcall(function() g.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	local parent = (typeof(gethui) == "function" and gethui()) or nil
 	if not parent then
-		local ok, cg = pcall(function() return game:GetService("CoreGui") end)
-		parent = ok and cg or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+		local ok, cg = pcall(function() return __S.CoreGui end)
+		parent = ok and cg or __S.Players.LocalPlayer:WaitForChild("PlayerGui")
 	end
 	g.Parent = parent
 	espGui = g
 	return g
 end
-
 local espFont
 local function getFont()
 	if espFont then return espFont end
@@ -82,7 +90,7 @@ local function getFont()
 		local ttf, ff = fonts .. "/Tahoma.ttf", fonts .. "/Tahoma.font"
 		if not isfile(ttf) then writefile(ttf, game:HttpGet("https://github.com/LuckyHub1/LuckyHub/raw/main/zekton_rg.ttf")) end
 		if not isfile(ff) then
-			writefile(ff, game:GetService("HttpService"):JSONEncode({
+			writefile(ff, __S.HttpService:JSONEncode({
 				name = "Tahoma",
 				faces = { { name = "Regular", weight = 9e9, style = "normal", assetId = getcustomasset(ttf) } },
 			}))
@@ -92,7 +100,6 @@ local function getFont()
 	if not espFont then espFont = Font.new(Enum.Font.SourceSans, Enum.FontWeight.Regular) end
 	return espFont
 end
-
 local U2, UO = UDim2.new, UDim2.fromOffset
 local CS, CK, NS, NK = ColorSequence.new, ColorSequenceKeypoint.new, NumberSequence.new, NumberSequenceKeypoint.new
 local WHITE, BLACK = C3(255, 255, 255), C3(0, 0, 0)
@@ -107,7 +114,6 @@ local CORNER_LAYOUT = {
 	{ U2(1, 1, 1, 1), U2(0.3, 0, 0, 1), Vector2.new(1, 1), 0 },
 	{ U2(1, 1, 1, 1), U2(0, 1, 0.3, 0), Vector2.new(1, 1), -180 },
 }
-
 local function newSet(parentGui)
 	local d = { all = {}, skel = {}, skel_o = {} }
 	local function O(class, props)
@@ -134,7 +140,6 @@ local function newSet(parentGui)
 	d.BottomHolder = Fr({ Parent = TH, AutomaticSize = Enum.AutomaticSize.Y, Position = U2(0, -2, 1, 3), Size = U2(1, 4, 0, 0) })
 	d.LeftHolder = Fr({ Parent = TH, AutomaticSize = Enum.AutomaticSize.X, AnchorPoint = Vector2.new(1, 0), Position = U2(0, -4, 0, -2), Size = U2(0, 0, 1, 4) })
 	d.RightHolder = Fr({ Parent = TH, AutomaticSize = Enum.AutomaticSize.X, Position = U2(1, 8, 0, -2), Size = U2(0, 0, 1, 4) })
-
 	d.TopTextHolder = Fr({ Parent = d.TopHolder, AutomaticSize = Enum.AutomaticSize.Y, Size = U2(1, 0, 0, 0) })
 	O("UIListLayout", { Parent = d.TopTextHolder, VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder })
 	O("UIPadding", { Parent = d.TopTextHolder, PaddingBottom = UDim.new(0, 2) })
@@ -147,7 +152,6 @@ local function newSet(parentGui)
 	d.RightTextHolder = Fr({ Parent = d.RightHolder, LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.XY, Size = U2(0, 0, 0, 0) })
 	O("UIListLayout", { Parent = d.RightTextHolder, HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder })
 	O("UIPadding", { Parent = d.RightTextHolder, PaddingTop = UDim.new(0, -3) })
-
 	d.TopBarHolder = Fr({ Visible = false, Parent = d.TopHolder, AutomaticSize = Enum.AutomaticSize.Y, Size = U2(1, 0, 0, 0) })
 	O("UIListLayout", { Parent = d.TopBarHolder, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 1), VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder })
 	d.BottomBarHolder = Fr({ Visible = false, Parent = d.BottomHolder, AutomaticSize = Enum.AutomaticSize.Y, Size = U2(1, 0, 0, 0) })
@@ -159,13 +163,11 @@ local function newSet(parentGui)
 	d.RightBarHolder = Fr({ Visible = false, Parent = d.RightHolder, AutomaticSize = Enum.AutomaticSize.X, Size = U2(0, 0, 1, 0) })
 	O("UIListLayout", { Parent = d.RightBarHolder, FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder })
 	O("UIPadding", { Parent = d.RightBarHolder, PaddingLeft = UDim.new(0, -3) })
-
 	O("UIListLayout", { Parent = d.TopHolder, VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
 	O("UIListLayout", { Parent = d.BottomHolder, Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder })
 	O("UIPadding", { Parent = d.LeftHolder, PaddingRight = UDim.new(0, 1) })
 	O("UIListLayout", { Parent = d.LeftHolder, FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder })
 	O("UIListLayout", { Parent = d.RightHolder, FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder })
-
 	d.BoxGlow = O("ImageLabel", { Parent = TH, Image = "rbxassetid://110204605000367", ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79)), AutomaticSize = Enum.AutomaticSize.XY, ImageTransparency = 0.65, ResampleMode = Enum.ResamplerMode.Pixelated, Visible = true, BackgroundTransparency = 1, Position = U2(0, -21, 0, -21), BorderColor3 = BLACK, Size = U2(0, 0, 0, 0), BorderSizePixel = 0, BackgroundColor3 = WHITE })
 	d.BoxGlowGradient = O("UIGradient", { Parent = d.BoxGlow, Rotation = 90, Color = CS({ CK(0, BLACK), CK(1, BLACK) }), Transparency = NS({ NK(0, 0), NK(1, 0) }) })
 	O("UIPadding", { Parent = d.BoxGlow, PaddingTop = UDim.new(0, 21), PaddingBottom = UDim.new(0, 20), PaddingLeft = UDim.new(0, 21), PaddingRight = UDim.new(0, 20) })
@@ -183,7 +185,6 @@ local function newSet(parentGui)
 		d.lines[i] = Fr({ Parent = d.CornerHolder, Visible = false, BackgroundTransparency = 0, Size = U2(0, 0, 0, 0) })
 		O("UIStroke", { Parent = d.lines[i], Thickness = 1, LineJoinMode = Enum.LineJoinMode.Miter })
 	end
-
 	d.HealthOutline = Fr({ Parent = d.LeftBarHolder, ZIndex = 5, LayoutOrder = 0, BackgroundTransparency = 0, BackgroundColor3 = BLACK, Size = U2(1, 0, 0, 1) })
 	O("UIStroke", { Parent = d.HealthOutline, Thickness = 1, LineJoinMode = Enum.LineJoinMode.Miter })
 	d.Health = Fr({ Parent = d.HealthOutline, ZIndex = 6, LayoutOrder = 0, BackgroundTransparency = 0, Size = U2(1, 0, 0, 1) })
@@ -198,12 +199,10 @@ local function newSet(parentGui)
 	d.Distance = Tx(d.BottomTextHolder)
 	d.Flags = Tx(d.RightTextHolder)
 	d.Weapon = Tx(d.BottomTextHolder, "none")
-
 	d.tr_o = Fr({ Parent = gui, BackgroundTransparency = 0, BackgroundColor3 = BLACK, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 1 })
 	d.tr = Fr({ Parent = gui, BackgroundTransparency = 0, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 2 })
 	return d
 end
-
 local function ensureSkel(d)
 	if #d.skel > 0 then return end
 	local gui = d.parentGui or getGui()
@@ -214,7 +213,6 @@ local function ensureSkel(d)
 		d.all[#d.all + 1] = o d.all[#d.all + 1] = f
 	end
 end
-
 local function setLine(f, a, b, th, color, transp)
 	local len = (b - a).Magnitude
 	local m = (a + b) / 2
@@ -225,7 +223,6 @@ local function setLine(f, a, b, th, color, transp)
 	if transp then f.BackgroundTransparency = transp end
 	f.Visible = true
 end
-
 local function hideSet(d)
 	if not d then return end
 	d.TargetHolder.Visible = false
@@ -236,7 +233,6 @@ local function killSet(d)
 	if not d then return end
 	for _, o in ipairs(d.all) do pcall(function() o:Destroy() end) end
 end
-
 local function fighterOf(plr)
 	local ok, f = pcall(getFighter, plr)
 	return ok and f or nil
@@ -279,23 +275,20 @@ local function has(list, v)
 	for _, x in ipairs(list) do if x == v then return true end end
 	return false
 end
-
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 local function visibleTo(char, from, to)
-	local lp = game:GetService("Players").LocalPlayer
+	local lp = __S.Players.LocalPlayer
 	rayParams.FilterDescendantsInstances = { lp.Character or {}, char, camera }
 	local dir = to - from
 	return Workspace:Raycast(from, dir, rayParams) == nil
 end
-
 local BODY_PARTS = {
 	Head = true, UpperTorso = true, LowerTorso = true, Torso = true,
 	LeftUpperArm = true, LeftLowerArm = true, LeftHand = true, RightUpperArm = true, RightLowerArm = true, RightHand = true,
 	LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true, RightUpperLeg = true, RightLowerLeg = true, RightFoot = true,
 	["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true,
 }
-
 local function textPos(pos, tl, br, extra)
 	local cx = (tl.X + br.X) / 2
 	if pos == "Top" then return Vector2.new(cx, tl.Y - 15 - (extra or 0)), true
@@ -303,16 +296,13 @@ local function textPos(pos, tl, br, extra)
 	elseif pos == "Left" then return Vector2.new(tl.X - 6, tl.Y + (extra or 0)), false
 	else return Vector2.new(br.X + 6, tl.Y + (extra or 0)), false end
 end
-
 local function renderSet(d, c, now)
 	local minX, minY, BW, BH, frac, hp, mx, boxA, boxB = c.minX, c.minY, c.BW, c.BH, c.frac, c.hp, c.mx, c.boxA, c.boxB
 	local spin = E.box_animation == "Rotate" and now * (E.box_animation_speed or 1) * 60 or 0
-
 	local TH = d.TargetHolder
 	TH.Visible = true
 	TH.Position = UO(math.floor(minX), math.floor(minY))
 	TH.Size = UO(math.floor(BW), math.floor(BH))
-
 	local lower = function(s)
 		local ft = E.font_type
 		if ft == "uppercase" then return string.upper(s) elseif ft == "none" then return s end
@@ -360,7 +350,6 @@ local function renderSet(d, c, now)
 		d.BoxOutlineHolder.Visible = false d.BoxInlineHolder.Visible = false d.BoxFill.Visible = false d.CornerHolder.Visible = false
 		for i = 1, 8 do d.lines[i].Visible = false end
 	end
-
 	local barPos = E.health_bar_pos
 	local holders = { "Top", "Bottom", "Left", "Right" }
 	for _, h in ipairs(holders) do d[h .. "BarHolder"].Visible = false end
@@ -412,10 +401,8 @@ local function renderSet(d, c, now)
 	else
 		ht.Visible = false
 	end
-
 	local fs = E.font_size or 12
 	for _, t in ipairs({ d.TargetName, d.Distance, d.Weapon, d.Flags, ht }) do t.TextSize = fs end
-
 	if E.name then
 		local tn = d.TargetName
 		tn.Visible = true
@@ -462,10 +449,7 @@ local function renderSet(d, c, now)
 		ft.TextTransparency = E.flags_transparency ft.UIStroke.Transparency = E.flags_transparency
 		ft.Text = table.concat(lines, "\n")
 	else d.Flags.Visible = false end
-
 end
-
-
 local function drawInfo(d, I, now)
 	local char, root, proj = I.char, I.root, I.proj
 	local head = char:FindFirstChild("Head") or root
@@ -521,7 +505,6 @@ local function drawInfo(d, I, now)
 		end
 	end
 end
-
 local function peekv(x, peek) local ok, v = pcall(peek, x._state) return ok and v or nil end
 local function snap(p)
 	if not p then return nil end
@@ -577,7 +560,7 @@ function sync(s, peek)
 		E.skeleton = peekv(sk.enabled, peek) == true
 		local c, t = snap(sk.color)
 		if c then E.skeleton_color = c E.skeleton_transparency = t or 0 end
-		E.skeleton_outline = peekv(sk.outline, peek) == true
+		E.skeleton_outline = true
 		local oc, ot = snap(sk.outlineColor)
 		if oc then E.skeleton_outline_color = oc end
 		local th = peekv(sk.thickness, peek)
@@ -585,8 +568,6 @@ function sync(s, peek)
 	end
 	E.distance, E.weapon, E.flags, E.tracer, E.vis_check = false, false, false, false, false
 end
-
-
 local api = { settings = E, pool = pool }
 api.newSet, api.renderSet, api.drawInfo, api.hideSet, api.killSet, api.sync = newSet, renderSet, drawInfo, hideSet, killSet, sync
 function api.hideAll() for _, d in pairs(pool) do hideSet(d) end end
@@ -614,7 +595,6 @@ if getgenv then
 	getgenv().__xoco_dual = api
 end
 end
-
 if not LPH_OBFUSCATED then
   local fenv = getfenv()
   function fenv.LPH_ENCFUNC(func, ...)
@@ -643,7 +623,7 @@ if not LPH_OBFUSCATED then
   end
   local function lpReadStore()
     local ok, data = pcall(function()
-      return game:GetService("HttpService"):JSONDecode(readfile("xoco/lpstore.json"))
+      return __S.HttpService:JSONDecode(readfile("xoco/lpstore.json"))
     end)
     if ok and type(data) == "table" then return data end
     return {}
@@ -651,7 +631,7 @@ if not LPH_OBFUSCATED then
   local function lpWriteStore(store)
     pcall(function()
       if not isfolder("xoco") then makefolder("xoco") end
-      writefile("xoco/lpstore.json", game:GetService("HttpService"):JSONEncode(store))
+      writefile("xoco/lpstore.json", __S.HttpService:JSONEncode(store))
     end)
   end
   function fenv.LP_SAVE_VALUE(id, value, overwrite)
@@ -683,7 +663,7 @@ do
       local g = f[game.JobId]
       if g then
         if LPH_OBFUSCATED then
-          game:GetService("Players").LocalPlayer:Kick("[xoco]\n\nYou are not allowed to execute the script multiple times.")
+          __S.Players.LocalPlayer:Kick("[xoco]\n\nYou are not allowed to execute the script multiple times.")
           while true do
             task.wait()
           end
@@ -892,7 +872,7 @@ do
 end
 do
   local function __modImpl()
-    local b, c, d, e = a.h(), cloneref(game:GetService("Workspace")), {}, {Secure = true}
+    local b, c, d, e = a.h(), __S.Workspace, {}, {Secure = true}
     d.newSimple = LPH_NO_VIRTUALIZE(function(f, g, h)
       local i = (Instance.new(f))
       for j, k in pairs(g) do
@@ -1453,8 +1433,8 @@ function a.t()
 end
 do
   local function __modImpl()
-    local b = (cloneref(game:GetService("ContextActionService")))
-    cloneref(game:GetService("UserInputService"))
+    local b = (__S.ContextActionService)
+    local _ = __S.UserInputService
     local d, e, f, g = a.h(), a.t(), a.l(), a.o()
     local h, i = {inputBegan = f.new(), inputEnded = f.new(), _isFrozen = false, _janitor = e.new()}, g.Array.join(Enum.UserInputType:GetEnumItems(), Enum.KeyCode:GetEnumItems())
     function h.init()
@@ -1607,7 +1587,7 @@ do
 end
 do
   local function __modImpl()
-    local b, c, d, e, f, g = (cloneref(game:GetService("UserInputService"))), a.g(), a.o(), a.q(), a.w(), a.r()
+    local b, c, d, e, f, g = (__S.UserInputService), a.g(), a.o(), a.q(), a.w(), a.r()
     a.y()
     local i, j, k = c.atom, c.peek, c.subscribe
     local function isInputHeld(l)
@@ -1851,7 +1831,7 @@ end
 do
   local function __modImpl()
     return LPH_JIT_MAX(function()
-      local b, c, d, e = a.g(), a.x(), a.z(), (cloneref(game:GetService("HttpService")))
+      local b, c, d, e = a.g(), a.x(), a.z(), (__S.HttpService)
       local f, g, h, i = b.peek, {}, {}, {}
       function g.RegisterExtension(j, k, l, m)
         h[j] = {save = k, load = l, prepare = m}
@@ -2261,7 +2241,7 @@ do
 end
 do
   local function __modImpl()
-    local b, c, d, e, f, g, h, i = a.g(), a.m().new("UserController"), a.A(), (cloneref(game:GetService("HttpService"))), a.C(), a.B(), a.D(), a.E()
+    local b, c, d, e, f, g, h, i = a.g(), a.m().new("UserController"), a.A(), (__S.HttpService), a.C(), a.B(), a.D(), a.E()
     local j, k, l, m = b.atom, b.peek, {}, "xoco/user.json"
     l.theme = (j(nil))
     l.autoloadConfig = (j(nil))
@@ -2800,7 +2780,7 @@ do
     a.J()
     local d = a.h()
     a.m()
-    local f, g = game:GetService("HttpService"), {}
+    local f, g = __S.HttpService, {}
     function g.load(h, i)
       local j = b[b.getExtensionFromPath(i)]
       if j == "image" or j == "sound" then
@@ -3136,7 +3116,7 @@ do
   local function __modImpl()
     local b, c, d, e, f, g = a.I(), a.K(), a.L(), a.P(), a.Q(), a.M()
     a.J()
-    local i, j, k, l, m, n, o, p = a.O(), a.R(), a.g(), a.m().new("FileController"), game:GetService("HttpService"), {}, "xoco/cache/revisions.json", LPH_NO_VIRTUALIZE(function()
+    local i, j, k, l, m, n, o, p = a.O(), a.R(), a.g(), a.m().new("FileController"), __S.HttpService, {}, "xoco/cache/revisions.json", LPH_NO_VIRTUALIZE(function()
       local p = {}
       local function walk(q, r)
         for s, t in pairs(r) do
@@ -3463,7 +3443,7 @@ do
 end
 do
   local function __modImpl()
-    local b, c, d = (cloneref(game:GetService("UserInputService"))), a.f(), a.V()
+    local b, c, d = (__S.UserInputService), a.f(), a.V()
     local e, f, g = c.useEffect, c.useRef, LPH_NO_VIRTUALIZE(function(g, h, i)
       if not g then return false end
       local j = g.current
@@ -3533,7 +3513,7 @@ do
 end
 do
   local function __modImpl()
-    local b, c, d, f = (cloneref(game:GetService("Workspace"))), a.g(), a.E(), {}
+    local b, c, d, f = (__S.Workspace), a.g(), a.E(), {}
     f.PADDING = 10
     LPH_NO_VIRTUALIZE(function()
       local function getViewportRect(g)
@@ -3575,7 +3555,7 @@ do
 end
 do
   local function __modImpl()
-    local b, c, d, e, f, g = (cloneref(game:GetService("UserInputService"))), (cloneref(game:GetService("GuiService"))), a.g(), a.o(), a.V(), a.v()
+    local b, c, d, e, f, g = (__S.UserInputService), (__S.GuiService), a.g(), a.o(), a.V(), a.v()
     local h, i, j, k, l, m = d.atom, d.peek, {TOOLTIP = 1, DROPDOWN = 2, MENU = 3, MODAL = 4}, {}, 0, 0
     local o = {PRIORITY = j, activePriority = (h(0)), activeIds = (h({}))}
     local function recomputeActive()
@@ -3655,7 +3635,7 @@ do
 end
 do
   local function __modImpl()
-    local b, c, d, e = (cloneref(game:GetService("Workspace"))), a.f(), a.T(), a.e()
+    local b, c, d, e = (__S.Workspace), a.f(), a.T(), a.e()
     a.g()
     local g, h, i, j, k, l, m, n, o, p, q, r = a.U(), a.W(), a.V(), a.X(), a.Y(), d.useSpring, c.useEffect, c.useState, c.useMemo, c.useBinding, c.useRef, e.useAtom
     local function useSubwindowAnimation(t, u)
@@ -4197,7 +4177,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, b = (cloneref(game:GetService("UserInputService"))), (cloneref(game:GetService("GuiService"))), a.g(), a.E(), {}
+    local aa, ab, ac, ad, b = (__S.UserInputService), (__S.GuiService), a.g(), a.E(), {}
     local function currentScale()
       local c = ac.peek(ad.scale)
       return c > 0 and c or 1
@@ -4287,7 +4267,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("UserInputService"))), a.f()
+    local aa, ab = (__S.UserInputService), a.f()
     local ac, ad = ab.useEffect, ab.useRef
     local function computeAlpha(b, c)
       local d, e = b.AbsolutePosition, b.AbsoluteSize
@@ -6037,7 +6017,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak = (cloneref(game:GetService("TextService"))), a.T(), a.e(), a.f(), a.o(), a.H(), a.S(), a.V(), a.ad(), a.Z(), a.U()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak = (__S.TextService), a.T(), a.e(), a.f(), a.o(), a.H(), a.S(), a.V(), a.ad(), a.Z(), a.U()
     local al, am, an, ao, ap, aq, ar, as, at, g, h, i = ab.useSpring, ad.useEffect, ad.useMemo, ad.useCallback, ad.useState, ad.useRef, ac.useAtom, ad.createElement, ad.memo, af.colors.subwindow, af.colors.window.element, (Instance.new("GetTextBoundsParams"))
     local function measuredLabelWidth(j)
       local k, l = pcall(function()
@@ -6399,7 +6379,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = (cloneref(game:GetService("TextService"))), a.f(), a.T(), a.e(), a.g(), a.o(), a.S(), a.H(), a.Z(), a._(), a.U(), a.Y()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = (__S.TextService), a.f(), a.T(), a.e(), a.g(), a.o(), a.S(), a.H(), a.Z(), a._(), a.U(), a.Y()
     local am, an, ao, ap, aq, ar, as, at, au, av, aw, j = ac.useSpring, ab.useEffect, ab.useState, ab.useRef, ab.useCallback, ab.useMemo, ad.useAtom, ab.createElement, ab.memo, ah.colors.subwindow, ah.colors.window.element, (Instance.new("GetTextBoundsParams"))
     local function measuredLabelWidth(k)
       local l, m = pcall(function()
@@ -6845,7 +6825,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae = (cloneref(game:GetService("UserInputService"))), (cloneref(game:GetService("RunService"))), a.f(), a.g(), a.E()
+    local aa, ab, ac, ad, ae = (__S.UserInputService), (__S.RunService), a.f(), a.g(), a.E()
     local af, ag, ah, ai, aj = ac.useEffect, ac.useRef, ac.useCallback, ac.useBinding, nil
     local ak = LPH_NO_VIRTUALIZE(function(ak)
       local al = ad.peek(ak)
@@ -7208,7 +7188,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am = (cloneref(game:GetService("UserInputService"))), a.T(), a.e(), a.f(), a.g(), a.H(), a.E(), a.S(), a.Z(), a._(), a.ah(), a.z(), a.U()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am = (__S.UserInputService), a.T(), a.e(), a.f(), a.g(), a.H(), a.E(), a.S(), a.Z(), a._(), a.ah(), a.z(), a.U()
     local an, ao, ap, aq, ar, as, at, au, av, aw, ax = ab.useSpring, ac.useAtom, ad.useEffect, ad.useMemo, ad.useRef, ad.useState, ae.peek, ae.subscribe, ad.createElement, af.colors.subwindow, af.colors.window.element
     local x = {
       {mode = "toggle", label = "Toggle"},
@@ -7907,7 +7887,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("RunService"))), a.S(), a.i(), {}
+    local aa, ab, ac, ad = (__S.RunService), a.S(), a.i(), {}
     ad.MAX_BODY_WIDTH = 250
     ad.TITLE_TEXT_SIZE = 14
     ad.BODY_TEXT_SIZE = 12
@@ -7990,7 +7970,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ah, ai, aj, ak, al, am = (cloneref(game:GetService("UserInputService"))), a.g(), a.ax(), a.ay(), a.Y(), a.v(), "tooltip", {}, nil, nil, 0, false
+    local aa, ab, ac, ad, ae, af, ah, ai, aj, ak, al, am = (__S.UserInputService), a.g(), a.ax(), a.ay(), a.Y(), a.v(), "tooltip", {}, nil, nil, 0, false
     local function clearPending()
       if aj then
         task.cancel(aj)
@@ -8084,7 +8064,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = a.f(), a.g(), (cloneref(game:GetService("GuiService"))), a.az()
+    local aa, ab, ac, ad = a.f(), a.g(), (__S.GuiService), a.az()
     a.ay()
     local af, ag, ah, ai, aj = a.E(), a.aA(), aa.useEffect, aa.useMemo, aa.useRef
     local function normalize(ak)
@@ -10737,7 +10717,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae = (cloneref(game:GetService("UserInputService"))), (cloneref(game:GetService("GuiService"))), a.V(), {}, nil
+    local aa, ab, ac, ad, ae = (__S.UserInputService), (__S.GuiService), a.V(), {}, nil
     local function ensureListener()
       if ae then return end
       ae = aa.InputBegan:Connect(LPH_NO_VIRTUALIZE(function(af)
@@ -10916,7 +10896,7 @@ do
         end, {aC, aD}), as(function()
           local a6 = {}
           for b, c in aG do
-            if not c._inline then
+            if not (c._inline and not c._sidePaneComponent) then
               a6["Extra_" .. b] = c:RenderInternal({layoutOrder = 1 + b - 1, textOffsetY = aD})
             end
           end
@@ -11098,6 +11078,10 @@ do
       end
       function ak.SetTip(al, am)
         al._tip(am)
+        return al
+      end
+      function ak.SameLine(al)
+        al._sameLine = true
         return al
       end
       function ak.SetBindable(al, am)
@@ -12575,7 +12559,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("MarketplaceService"))), {}, {
+    local aa, ab, ac, ad, ae, af, ag, ah, ai = (__S.Players), (__S.MarketplaceService), {}, {
       "Face", "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg", "Shirt", "Pants",
       "GraphicTShirt", "BodyTypeScale", "DepthScale", "HeadScale", "HeightScale",
       "ProportionScale", "WidthScale", "ClimbAnimation", "FallAnimation", "IdleAnimation",
@@ -12736,7 +12720,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ah, ai = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("UserInputService"))), (cloneref(game:GetService("AvatarEditorService"))), a.a_(), a.m().new("charPreview"), "rbxassetid://10921259953", nil
+    local aa, ab, ac, ad, ae, af, ah, ai = (__S.Players), (__S.RunService), (__S.UserInputService), (__S.AvatarEditorService), a.a_(), a.m().new("charPreview"), "rbxassetid://10921259953", nil
     local function resolvePlayableIdle(aj)
       local ak, al = pcall(function()
         return game:GetObjects(string.format("rbxassetid://%s", tostring(aj)))
@@ -12985,7 +12969,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("AvatarEditorService"))), {}, {
+    local aa, ab, ac, ad = (__S.AvatarEditorService), {}, {
       Head = "Head",
       DynamicHead = "Head",
       Torso = "Torso",
@@ -13369,7 +13353,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar = a.g(), a.f(), a.e(), a.T(), a.o(), (cloneref(game:GetService("UserInputService"))), (cloneref(game:GetService("GuiService"))), (cloneref(game:GetService("RunService"))), a.H(), a.S(), a.Z(), a._(), a.as(), a.Y(), a.U(), a.E(), a.a0(), a.a1()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar = a.g(), a.f(), a.e(), a.T(), a.o(), (__S.UserInputService), (__S.GuiService), (__S.RunService), a.H(), a.S(), a.Z(), a._(), a.as(), a.Y(), a.U(), a.E(), a.a0(), a.a1()
     local as, at, au, av, aw, ax, ay, az, aA, aB, aC, aD = ab.createElement, ab.useRef, ab.useState, ab.useEffect, ab.useMemo, ab.useCallback, ab.useBinding, ac.useAtom, ad.useSpring, aa.peek, ai.colors.subwindow, ai.colors.window.element
     local function buildGrid(a_)
       local a0 = {}
@@ -14778,7 +14762,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah = a.g(), a.f(), a.G(), a.aS(), a.a2(), a.a1(), a.a_(), game:GetService("HttpService")
+    local aa, ab, ac, ad, ae, af, ag, ah = a.g(), a.f(), a.G(), a.aS(), a.a2(), a.a1(), a.a_(), __S.HttpService
     local ai, aj, ak, al, am, an, ao, ap, aq, ar, at = aa.atom, aa.subscribe, aa.peek, ab.createElement, Color3.fromRGB(163, 162, 165), {
       {
         key = "HeightScale",
@@ -15775,7 +15759,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = (cloneref(game:GetService("RunService"))), a.f(), a.T(), a.e(), a.o(), a.S(), a.H(), a.aA(), a.U(), a.a6(), a.az(), a.aa()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = (__S.RunService), a.f(), a.T(), a.e(), a.o(), a.S(), a.H(), a.aA(), a.U(), a.a6(), a.az(), a.aa()
     local am, an, ao, ap, aq, ar, as, at, au, av = ad.useAtom, ac.useSpring, ab.useEffect, ab.useMemo, ab.useCallback, ab.useState, ab.useRef, ab.memo, ab.createElement, ag.colors.window
     local aw, ax = av.section, av.element
     local ay = at(function(ay)
@@ -16344,7 +16328,6 @@ do
             SearchView = at(ai, {Window = aw})
           }, aK)),
           UICorner = at("UICorner", {CornerRadius = UDim.new(0, 6)}),
-          --[[stroke removed]]
           SideDivider = at("Frame", {
             BackgroundColor3 = ay,
             Size = UDim2.new(0, 1, 1, 0),
@@ -16823,25 +16806,170 @@ do
       local ak, al = aj.Section, aj.TextOffsetY
       local am, an = af(ak._elements), af(ak._headerAccessory)
       local ao, ap, aq, ar, as = ag(function()
-        local ao, idx = {}, 0
-        local function emit(el, depth)
-          idx += 1
-          ao[idx] = el:Render(idx, {textOffsetY = al})
-          if depth < 4 and el._extras then
-            local okx, exs = pcall(a.g().peek, el._extras)
+        local ao, items, pk = {}, {}, a.g().peek
+        local function collect(el, depth)
+          local cfg = el._config
+          if type(cfg) == "table" and type(cfg.elements) == "table" and cfg.elements[1] and cfg.elements[1].enabledElement then
+            for _, e in ipairs(cfg.elements) do
+              local q = e.enabledElement
+              local lblOk, lbl = pcall(pk, q._text)
+              if not lblOk or type(lbl) ~= "string" or lbl == "" then lbl = e.label or e.id or "" end
+              e._lbl = e._lbl or lbl
+              lbl = e._lbl
+              local r = e.submenuElement
+              local colors, others = {}, {}
+              local function walk(list)
+                for _, c in pairs(list) do
+                  local okl, t = pcall(pk, c._text)
+                  t = okl and type(t) == "string" and string.lower(t) or ""
+                  if c._inline and c._elements then
+                    walk(pk(c._elements))
+                  elseif string.find(t, "outline", 1, true) or string.find(t, "length", 1, true) then
+                    c._forceHidden = true
+                    if c.SetVisible then pcall(c.SetVisible, c, false) end
+                  elseif c.GetColor then
+                    colors[#colors + 1] = c
+                  else
+                    others[#others + 1] = c
+                  end
+                end
+              end
+              if r and r._elements then
+                if not e._gated and q._state then
+                  e._gated = true
+                  local function gate(v)
+                    for _, c in pairs(pk(r._elements)) do
+                      if c.SetVisible and not c._forceHidden and not c._inline then pcall(c.SetVisible, c, v == true) end
+                    end
+                  end
+                  a.g().subscribe(q._state, gate)
+                  gate(pk(q._state))
+                end
+                walk(pk(r._elements))
+              end
+              if q.SetVisible then pcall(q.SetVisible, q, true) end
+              pcall(q._text, "")
+              for _, c in ipairs(colors) do pcall(c._text, "") end
+              items[#items + 1] = {
+                Render = function(_, idx, o)
+                  local kids = {
+                    Layout = ah("UIListLayout", {
+                      FillDirection = Enum.FillDirection.Horizontal,
+                      SortOrder = Enum.SortOrder.LayoutOrder,
+                      Padding = UDim.new(0, 6),
+                      VerticalAlignment = Enum.VerticalAlignment.Center
+                    }),
+                    T = ah("Frame", {
+                      BackgroundTransparency = 1,
+                      BorderSizePixel = 0,
+                      Size = UDim2.fromOffset(52, 0),
+                      AutomaticSize = Enum.AutomaticSize.Y,
+                      LayoutOrder = 1
+                    }, {Row = q:Render(1, o)})
+                  }
+                  for k, c in ipairs(colors) do
+                    kids["C" .. k] = ah("Frame", {
+                      BackgroundTransparency = 1,
+                      BorderSizePixel = 0,
+                      Size = UDim2.fromOffset(40, 0),
+                      AutomaticSize = Enum.AutomaticSize.Y,
+                      LayoutOrder = 1 + k
+                    }, {Row = c:Render(1, o)})
+                  end
+                  kids.Name = ah("TextLabel", {
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2.new(1, -(52 + 46 * #colors + 12), 0, 22),
+                    Font = Enum.Font.GothamMedium,
+                    Text = lbl,
+                    TextSize = 15,
+                    TextColor3 = Color3.fromRGB(225, 232, 245),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    LayoutOrder = 99
+                  })
+                  return ah("Frame", {
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    LayoutOrder = idx
+                  }, kids)
+                end
+              }
+              for _, c in ipairs(others) do
+                c._sameLine = nil
+                items[#items + 1] = c
+              end
+            end
+            return
+          end
+          if el._espRow then return end
+          if not (el._inline and not el._sidePaneComponent) then items[#items + 1] = el end
+          if depth >= 4 then return end
+          if el._inline and not el._sidePaneComponent and el._elements then
+            for _, child in pairs(pk(el._elements)) do collect(child, depth + 1) end
+          end
+          if el._extras then
+            local okx, exs = pcall(pk, el._extras)
             if okx and type(exs) == "table" then
               for _, ex in pairs(exs) do
-                if ex._inline and ex._elements then
-                  for _, child in pairs(a.g().peek(ex._elements)) do
-                    emit(child, depth + 1)
-                  end
+                if ex._inline and not ex._sidePaneComponent and ex._elements then
+                  for _, child in pairs(pk(ex._elements)) do collect(child, depth + 1) end
                 end
               end
             end
           end
         end
-        for ap, aq in pairs(am) do
-          emit(aq, 0)
+        for _, aq in pairs(am) do collect(aq, 0) end
+        do
+          local front, rest = {}, {}
+          for _, it in ipairs(items) do
+            local c = it._config
+            if type(c) == "table" and c.onMount and c.onUnmount then front[#front + 1] = it else rest[#rest + 1] = it end
+          end
+          if #front > 0 then
+            for _, it in ipairs(rest) do front[#front + 1] = it end
+            items = front
+          end
+        end
+        local idx, i = 0, 1
+        while i <= #items do
+          local grp, j = {items[i]}, i + 1
+          while items[j] and items[j]._sameLine do
+            grp[#grp + 1] = items[j]
+            j += 1
+          end
+          idx += 1
+          if #grp == 1 then
+            ao[idx] = grp[1]:Render(idx, {textOffsetY = al})
+          else
+            local n = #grp
+            local kids = {
+              Layout = ah("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 12),
+                VerticalAlignment = Enum.VerticalAlignment.Top
+              })
+            }
+            for k, el in ipairs(grp) do
+              kids["C" .. k] = ah("Frame", {
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Size = UDim2.new(1 / n, -12 * (n - 1) / n, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                LayoutOrder = k
+              }, {Row = el:Render(idx * 10 + k, {textOffsetY = al})})
+            end
+            ao[idx] = ah("Frame", {
+              BackgroundTransparency = 1,
+              BorderSizePixel = 0,
+              Size = UDim2.new(1, 0, 0, 0),
+              AutomaticSize = Enum.AutomaticSize.Y,
+              LayoutOrder = idx
+            }, kids)
+          end
+          i = j
         end
         return ao
       end, {am, al}), ag(function()
@@ -17006,6 +17134,7 @@ do
       am._elements = ai({})
       am._open = ai(false)
       am._sidePaneComponent = nil
+      am._inline = true
       return am
     end
     function ak.SetSidePane(al, am)
@@ -17559,7 +17688,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("RunService"))), a.g(), a.ak()
+    local aa, ab, ac = (__S.RunService), a.g(), a.ak()
     local ad, ae, af, ag = ab.peek, {}, (setmetatable({}, {__mode = "k"})), nil
     local ah = LPH_NO_VIRTUALIZE(function()
       local ah = os.clock()
@@ -17854,25 +17983,54 @@ do
       end
       return aK
     end
-    local function buildCurveSegments(aJ, aK, aL)
+    local function buildCurveSegments(aJ, aK, aL, curve)
       local aM = {}
-      if #aJ < 2 or aK.X <= 0 or aK.Y <= 0 then return aM end
-      local aN, aO = aK.X, aK.Y
-      for aP = 1, #aJ - 1 do
-        local aQ, aR = aJ[aP], aJ[aP + 1]
-        local aS, aT, aU, aV = aQ.x * aN, (1 - aQ.y) * aO, aR.x * aN, (1 - aR.y) * aO
-        local aW, aX = aU - aS, aV - aT
-        local aY = (aW * aW + aX * aX) ^ 0.5
-        if aY <= 0 then continue end
-        aM[string.format("Seg_%s", tostring(aP))] = au("Frame", {
-          AnchorPoint = Vector2.new(0.5, 0.5),
-          Position = UDim2.fromOffset((aS + aU) / 2, (aT + aV) / 2),
-          Size = UDim2.fromOffset(aY + 1, 1),
-          Rotation = math.deg(math.atan2(aX, aW)),
-          BackgroundColor3 = aL,
-          BorderSizePixel = 0,
-          ZIndex = 2
-        })
+      if #aJ < 2 or aK.X <= 0 or aK.Y <= 0 or not curve then return aM end
+      local aN, aO, steps = aK.X, aK.Y, 72
+      local px, py
+      for i = 0, steps do
+        local t = i / steps
+        local ok, y = pcall(curve.SampleNormalized, curve, t)
+        if not ok or type(y) ~= "number" then y = t end
+        local x2, y2 = t * aN, (1 - y) * aO
+        if i > 0 then
+          local dx, dy = x2 - px, y2 - py
+          local len = (dx * dx + dy * dy) ^ 0.5
+          aM["Fill_" .. i] = au("Frame", {
+            AnchorPoint = Vector2.new(0, 0),
+            Position = UDim2.fromOffset(px, math.min(py, y2)),
+            Size = UDim2.fromOffset(math.max(aN / steps + 0.6, 1), math.max(aO - math.min(py, y2), 0)),
+            BackgroundColor3 = aL,
+            BackgroundTransparency = 0.88,
+            BorderSizePixel = 0,
+            ZIndex = 1
+          }, {
+            Fade = au("UIGradient", {
+              Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1)}),
+              Rotation = 90
+            })
+          })
+          aM["Glow_" .. i] = au("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset((px + x2) / 2, (py + y2) / 2),
+            Size = UDim2.fromOffset(len + 1.5, 5),
+            Rotation = math.deg(math.atan2(dy, dx)),
+            BackgroundColor3 = aL,
+            BackgroundTransparency = 0.88,
+            BorderSizePixel = 0,
+            ZIndex = 2
+          }, {UICorner = au("UICorner", {CornerRadius = UDim.new(1, 0)})})
+          aM["Seg_" .. i] = au("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset((px + x2) / 2, (py + y2) / 2),
+            Size = UDim2.fromOffset(len + 1.5, 2),
+            Rotation = math.deg(math.atan2(dy, dx)),
+            BackgroundColor3 = aL,
+            BorderSizePixel = 0,
+            ZIndex = 3
+          }, {UICorner = au("UICorner", {CornerRadius = UDim.new(1, 0)})})
+        end
+        px, py = x2, y2
       end
       return aM
     end
@@ -17911,8 +18069,8 @@ do
       end, {})
       local aZ, a_, a0, a1, a2, a3, a4 = at(aw.panel), at(aw.panelStroke), at(aw.surface), at(aw.accentStrong), at(aw.thumbActive), at(aw.caption), ai(aw.text, aw.textActive, aK._active)
       local a5, a6, b, c = ap(function()
-        return buildCurveSegments(aM, aQ, a1)
-      end, {aM, aQ, a1}), ap(function()
+        return buildCurveSegments(aM, aQ, a1, aK)
+      end, {aM, aQ, a1, aK, at(aK._lut)}), ap(function()
         return buildGrid(a0)
       end, {a0}), aq(function(b)
         aT({Kind = "point", Index = b})
@@ -18167,7 +18325,23 @@ do
         local ap, aq = ak[ao], ak[ao + 1]
         local ar = aq.x - ap.x
         local as = ar > 0 and (an - ap.x) / ar or 0
-        al[am + 1] = math.clamp(lerp(ap.y, aq.y, as), 0, 1)
+        local n = #ak
+        local function tang(i)
+          if i == 1 or i == n then
+            local a2, b2 = ak[i == 1 and 1 or n - 1], ak[i == 1 and 2 or n]
+            local dx = b2.x - a2.x
+            return dx > 0 and (b2.y - a2.y) / dx or 0
+          end
+          local dx1, dx2 = ak[i].x - ak[i - 1].x, ak[i + 1].x - ak[i].x
+          local d1 = dx1 > 0 and (ak[i].y - ak[i - 1].y) / dx1 or 0
+          local d2 = dx2 > 0 and (ak[i + 1].y - ak[i].y) / dx2 or 0
+          if d1 * d2 <= 0 then return 0 end
+          return 2 * d1 * d2 / (d1 + d2)
+        end
+        local t2, t3 = as * as, as * as * as
+        local h00, h10, h01, h11 = 2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + as, -2 * t3 + 3 * t2, t3 - t2
+        local val = h00 * ap.y + h10 * ar * tang(ao) + h01 * aq.y + h11 * ar * tang(ao + 1)
+        al[am + 1] = math.clamp(val, 0, 1)
       end
       return al
     end
@@ -18733,7 +18907,7 @@ do
       local pe = al._parentEl
       if pe and pe._state then
         local st = ah(pe._state)
-        if type(st) == "boolean" and ao.SetVisible then pcall(ao.SetVisible, ao, st) end
+        if type(st) == "boolean" and ao.SetVisible and not ao._forceHidden then pcall(ao.SetVisible, ao, st) end
       end
       return ao
     end
@@ -19677,7 +19851,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj = (cloneref(game:GetService("UserInputService"))), a.f(), a.T(), a.e(), a.g(), a.H(), a.S(), a.ah(), a.ae(), a.U()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj = (__S.UserInputService), a.f(), a.T(), a.e(), a.g(), a.H(), a.S(), a.ah(), a.ae(), a.U()
     local ak, al, am, an, ao, ap, aq, ar, as, at, au = ad.useAtom, ac.useSpring, ab.useEffect, ab.useMemo, ab.useCallback, ab.useState, ab.useBinding, ab.useRef, ab.memo, ab.createElement, af.colors.window.element
     local aD = as(function(aD)
       local aE, aF, aG, aH = aD.Id, aD.Index, aD.Dragging, aD.OnDragStart
@@ -20260,7 +20434,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj = (cloneref(game:GetService("UserInputService"))), a.f(), a.T(), a.e(), a.S(), a.H(), a.z(), a.ah(), a.aQ(), a.U()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj = (__S.UserInputService), a.f(), a.T(), a.e(), a.S(), a.H(), a.z(), a.ah(), a.aQ(), a.U()
     local ak, al, am, an, ao, ap, aq, ar = ac.useSpring, ad.useAtom, ab.useEffect, ab.useMemo, ab.useCallback, ab.useState, ab.createElement, af.colors.window.element
     return function(au)
       local av, aw, ax = au.Key, au.TextRef, au.LayoutOrder or 2
@@ -20518,7 +20692,7 @@ do
   local function __modImpl()
     local aa, ab, ac, ad, ae, af = a.g(), a.f(), a.o(), a.aP(), a.a5(), a.S()
     a.J()
-    local ah, ai, aj, ak, al, am, an, ao, ap, aq, ar = a.K(), a.bd(), a.bz(), aa.atom, aa.peek, ab.createElement, game:GetService("SoundService"), game:GetService("HttpService"), "__selected__", "sound", "image"
+    local ah, ai, aj, ak, al, am, an, ao, ap, aq, ar = a.K(), a.bd(), a.bz(), aa.atom, aa.peek, ab.createElement, __S.SoundService, __S.HttpService, "__selected__", "sound", "image"
     local function func(as)
       if as == "sounds" then return "sound" end
       if as == "images" then return "image" end
@@ -22538,15 +22712,37 @@ do
         end
       end, {})
       return ag("Frame", {
-        Size = UDim2.new(1, 0, 0, 214),
-        BackgroundColor3 = aw,
+        Size = UDim2.new(1, 0, 0, 250),
+        BackgroundColor3 = Color3.new(1, 1, 1),
         BackgroundTransparency = 0,
         BorderSizePixel = 0,
         LayoutOrder = at.LayoutOrder,
-        Active = false
+        Active = false,
+        ClipsDescendants = true
       }, {
-        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 4)}),
-        UIStroke = ag("UIStroke", {Color = ax, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
+        UICorner = ag("UICorner", {CornerRadius = UDim.new(0, 9)}),
+        UIGradient = ag("UIGradient", {
+          Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(14, 18, 26)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 38, 58))
+          }),
+          Rotation = 90
+        }),
+        UIStroke = ag("UIStroke", {Color = Color3.fromRGB(46, 68, 98), ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1}),
+        FloorGlow = ag("Frame", {
+          AnchorPoint = Vector2.new(0.5, 1),
+          Position = UDim2.new(0.5, 0, 1, -14),
+          Size = UDim2.fromOffset(190, 26),
+          BackgroundColor3 = Color3.fromRGB(110, 190, 255),
+          BackgroundTransparency = 0.82,
+          BorderSizePixel = 0,
+          ZIndex = 0
+        }, {
+          UICorner = ag("UICorner", {CornerRadius = UDim.new(1, 0)}),
+          Fade = ag("UIGradient", {
+            Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1)})
+          })
+        }),
         Grid = ag("Frame", {
           Size = UDim2.fromScale(1, 1),
           BackgroundTransparency = 1,
@@ -23310,7 +23506,7 @@ do
       local al = (setmetatable({}, aj))
       al._name = ak
       al._isOpen = ah(false)
-      al._size = ah(UDim2.fromOffset(780, 560))
+      al._size = ah(UDim2.fromOffset(960, 560))
       al._position = ah(UDim2.fromScale(0.5, 0.5))
       al._tabGroups = (ah({}))
       return al
@@ -24221,7 +24417,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar, as, at, au, av = (cloneref(game:GetService("UserInputService"))), a.T(), a.e(), a.f(), a.g(), a.S(), a.R(), a.bU(), a.bV(), a.C(), a.B(), a.bW(), a.H(), a.v(), a.E(), a.ad(), a.ae(), a._(), a.as(), a.bS(), a.bX(), a.U()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar, as, at, au, av = (__S.UserInputService), a.T(), a.e(), a.f(), a.g(), a.S(), a.R(), a.bU(), a.bV(), a.C(), a.B(), a.bW(), a.H(), a.v(), a.E(), a.ad(), a.ae(), a._(), a.as(), a.bS(), a.bX(), a.U()
     local aw, ax, ay, az, aA, aB, aC, aD, aE, aF = ab.useSpring, ac.useAtom, ad.useEffect, ad.useMemo, ad.useRef, ad.useState, ad.useCallback, ad.memo, ad.createElement, am.colors.hud
     local function formatPing(aR)
       return string.format("%sms", tostring(aR))
@@ -24663,7 +24859,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an = (cloneref(game:GetService("RunService"))), a.T(), a.e(), a.f(), a.g(), a.S(), a.bZ(), a.b_(), a.H(), a.v(), a.as(), a.bS(), a._(), a.U()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an = (__S.RunService), a.T(), a.e(), a.f(), a.g(), a.S(), a.bZ(), a.b_(), a.H(), a.v(), a.as(), a.bS(), a._(), a.U()
     local ao, ap, aq, ar, as, at, au, av = ab.useSpring, ac.useAtom, ad.useEffect, ad.useMemo, ad.useBinding, ad.createElement, ae.peek, ai.colors.hud
     return function()
       local aD, aE, aF, aG = ap(ah.enabled), ap(aj.isOpen), as("0 u/s")
@@ -24959,7 +25155,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = (cloneref(game:GetService("RunService"))), a.f(), a.T(), a.e(), a.o(), a.g(), a.S(), a.H(), a.N(), a.E(), a.U(), a._()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = (__S.RunService), a.f(), a.T(), a.e(), a.o(), a.g(), a.S(), a.H(), a.N(), a.E(), a.U(), a._()
     local am, an, ao, ap, aq, ar, as, at, au, av, aw = ad.useAtom, ab.useBinding, ab.useEffect, ab.useMemo, ab.useRef, ac.useSpring, af.peek, ab.memo, ab.createElement, ah.colors.notify, Font.fromEnum(Enum.Font.GothamBold)
     local function resolveFont()
       return ag.Get("font", "semi_bold") or aw
@@ -25623,7 +25819,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak = (cloneref(game:GetService("Workspace"))), a.T(), a.e(), a.f(), a.S(), a.H(), a.ax(), a.ay(), a.E(), a.U(), a._()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak = (__S.Workspace), a.T(), a.e(), a.f(), a.S(), a.H(), a.ax(), a.ay(), a.E(), a.U(), a._()
     local al, am, an, ao, ap, ay, az, aA = ac.useAtom, ad.useEffect, ab.useSpring, ad.createElement, af.colors.subwindow, ag.MAX_BODY_WIDTH, ag.TITLE_TEXT_SIZE, ag.BODY_TEXT_SIZE
     return function()
       local aB, aC, aD, aE, aF, aG, aH, aI, aJ, aK, aL = al(ah.active), al(ah.info), al(ah.anchor), al(ap.background), al(ap.stroke), al(ap.title), al(ap.tipIcon), al(ap.text), al(ai.scale), an(0, aj.snapPrecise)
@@ -25759,7 +25955,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar, as = (game:GetService("UserInputService")), a.g(), a.f(), a.n(), a.i(), a.k(), a.w(), a.F(), a.z(), a.a5(), a.bR(), a.bQ(), a.b7(), a.b8(), a.b9(), a.ca(), a.v(), a.aA(), a.aI()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar, as = (__S.UserInputService), a.g(), a.f(), a.n(), a.i(), a.k(), a.w(), a.F(), a.z(), a.a5(), a.bR(), a.bQ(), a.b7(), a.b8(), a.b9(), a.ca(), a.v(), a.aA(), a.aI()
     local at, au, av, aw, ax = ab.peek, ab.subscribe, ac.createElement, "Toggle Menu", {_toggleBind = nil, _mainWindow = nil, _savedMouse = nil}
     local function func()
       local ay = ah.GetMenuToggleKey()
@@ -25871,7 +26067,7 @@ do
       ax._mainWindow = aA
       au(aA._position, as.syncMenuPosition)
       as.syncMenuPosition(at(aA._position))
-      aA:AddTabGroup("COMMON", 99)
+      aA:AddTabGroup("SCRIPT", 99)
       return ax
     end
     function ax.AddWindow(ay)
@@ -26878,7 +27074,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai = a.g(), a.H(), a.cd(), a.O(), a.m().new("ThemeController"), a.a(), a.ce(), a.v(), (cloneref(game:GetService("HttpService")))
+    local aa, ab, ac, ad, ae, af, ag, ah, ai = a.g(), a.H(), a.cd(), a.O(), a.m().new("ThemeController"), a.a(), a.ce(), a.v(), (__S.HttpService)
     local aj, ak, al, am, an = aa.peek, aa.atom, {}, "xoco/themes", "Default"
     al.revision = ak(0)
     al.DEFAULT_NAME = "Default"
@@ -27281,7 +27477,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.bU()
+    local aa, ab = (__S.Players), a.bU()
     local ac, ad = aa.LocalPlayer, {}
     ad.MODE_LABELS = {
       roblox = "Roblox Username",
@@ -27423,7 +27619,7 @@ do
     end
     return function(ay)
       local az = ab.GetMainWindow()
-      local aA = az:GetTabGroup("COMMON")
+      local aA = az:GetTabGroup("SCRIPT")
       if not aA then return nil end
       local aB = ae.add(aA:AddTab("Settings", (ac.Get("image", "cog")), {containers = 2}), {kind = "tab"})
       local aC, aD = ae.add(aB:AddSubtab("Configs", (ac.Get("image", "file")), {containers = 1}), {kind = "tab"}), ae.add(aB:AddSubtab("Display", (ac.Get("image", "computer")), {containers = 2}), {kind = "tab"})
@@ -27770,7 +27966,7 @@ do
   local function __modImpl()
     local aa, ab, ac, ad, ae, af, ag, ah, ai, aj = a.g(), a.l(), a.cj(), a.A(), a.ci(), a.x(), a.F(), a.bZ(), a.O(), a.aE()
     a.m()
-    local al, am, an = (cloneref(game:GetService("HttpService"))), aa.subscribe, {}
+    local al, am, an = (__S.HttpService), aa.subscribe, {}
     an.onLoaded = (ab.new())
     local ao, aq, ar, as, at = "xoco/configs", nil, nil, false, {}
     local function gameKey()
@@ -29359,7 +29555,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag = (cloneref(game:GetService("Players"))), a.l(), a.bZ(), a.co(), a.cu(), {}, (setmetatable({}, {__mode = "kv"}))
+    local aa, ab, ac, ad, ae, af, ag = (__S.Players), a.l(), a.bZ(), a.co(), a.cu(), {}, (setmetatable({}, {__mode = "kv"}))
     local ah, ai = ab.new(), false
     local function ensureStateWatch()
       if ai then return end
@@ -29710,7 +29906,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = a.g(), (cloneref(game:GetService("Players"))), a.cx(), a.co()
+    local aa, ab, ac, ad = a.g(), (__S.Players), a.cx(), a.co()
     local ae = aa.peek
     local function resolvePlayer(af)
       if typeof(af) == "Instance" and af.ClassName == "Player" then return af end
@@ -30706,7 +30902,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai = (cloneref(game:GetService("MarketplaceService"))), (cloneref(game:GetService("Players"))), (cloneref(game:GetService("RunService"))), cloneref((game:GetService("Stats")).Network.ServerStatsItem["Data Ping"]), a.g(), a.t(), a.bU(), a.ch(), a.F()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai = (__S.MarketplaceService), (__S.Players), (__S.RunService), cloneref((__S.Stats).Network.ServerStatsItem["Data Ping"]), a.g(), a.t(), a.bU(), a.ch(), a.F()
     local _, ak, ao = ab.LocalPlayer, ae.peek, {
       _janitor = nil,
       _samples = {},
@@ -30876,12 +31072,12 @@ do
     local ah, ai, aj, ak, al, an, ao, ap = ac(iscclosure), ac(getrawmetatable), ac(cloneref), ac(debug.getinfo), ac(task.wait), ac(type), ac(pcall), ac(string.find)
     ac(table.pack)
     ac(table.unpack)
-    local as = aj(game:GetService("Players"))
+    local as = aj(__S.Players)
     local at = {
       antiRemote = {
         thread = false,
         detection = function(at)
-          local au, av, aw = "=[C]", aj(game:GetService("RunService")), Instance.new("RemoteEvent")
+          local au, av, aw = "=[C]", aj(__S.RunService), Instance.new("RemoteEvent")
           av.Heartbeat:Wait()
           local ax = aw.FireServer
           if an(ax) ~= "function" then
@@ -30952,7 +31148,7 @@ do
       antiEnvLog = {
         thread = false,
         detection = function(at)
-          local au, av, aw = false, game.JobId, (aj(game:GetService("ChangeHistoryService")))
+          local au, av, aw = false, game.JobId, (aj(__S.ChangeHistoryService))
           aw:SetEnabled(true)
           aw.OnRecordingStarted:Connect(function(ax, ay)
             if ax == game.JobId and ay == game.JobId:reverse() then
@@ -31047,7 +31243,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("HttpService"))), "https://games.roblox.com/v1/games/%d/servers/Public", {}
+    local aa, ab, ac = (__S.HttpService), "https://games.roblox.com/v1/games/%d/servers/Public", {}
     function ac.buildUrl(ad, ae)
       local af = string.format("https://games.roblox.com/v1/games/%d/servers/Public", ad)
       if ae and ae ~= "" then af = af .. "?cursor=" .. aa:UrlEncode(ae) end
@@ -31167,7 +31363,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = a.g(), a.o(), (cloneref(game:GetService("HttpService"))), a.m().new("recordsStore")
+    local aa, ab, ac, ad = a.g(), a.o(), (__S.HttpService), a.m().new("recordsStore")
     local ae, af, ag = aa.atom, aa.peek, "xoco/records"
     local ah = {_records = ae({})}
     local function pathFor(ai)
@@ -32038,7 +32234,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae = a.f(), a.g(), a.o(), a.t(), (cloneref(game:GetService("Players")))
+    local aa, ab, ac, ad, ae = a.f(), a.g(), a.o(), a.t(), (__S.Players)
     a.bC()
     local ag, ah, ai, aj, ak, al, am, an, ao = a.cK(), a.cL(), a.cu(), a.cJ(), a.cO(), aa.createElement, ab.atom, ab.peek, ab.subscribe
     local function buildLiveRow(ap)
@@ -32209,7 +32405,7 @@ do
   local function __modImpl()
     repeat
       task.wait()
-    until cloneref(game:GetService("Players")).LocalPlayer
+    until __S.Players.LocalPlayer
     local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an = a.a(), a.k(), a.ck(), a.cf(), a.F(), a.S(), a.cB(), a.cC(), a.cb(), a.aF(), a.cF(), a.cI(), a.cQ(), a.b7()
     a.cc()
     local ap, aq, ar = a.v(), a.n(), "Legitbot"
@@ -32240,7 +32436,7 @@ do
         local at = ae.GetAutoloadConfig()
         if at then task.spawn(ac.LoadFromFile, at) end
         if ae.GetShowMenuOnStartup() then
-          ai.OpenTab("Legitbot")
+          ai.OpenTab("Ragebot")
           ap.isOpen(true)
         end
       end
@@ -32281,7 +32477,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af = a.g(), a.i(), a.h(), a.H(), (cloneref(game:GetService("HttpService"))), (cloneref(game:GetService("TweenService")))
+    local aa, ab, ac, ad, ae, af = a.g(), a.i(), a.h(), a.H(), (__S.HttpService), (__S.TweenService)
     local ag, ah, ai, aj, ak, al, am, an = aa.peek, "xoco/assets/fonts", Font.fromEnum(Enum.Font.GothamMedium), Font.fromEnum(Enum.Font.GothamBold), TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), Color3.new(1, 1, 1), {}, false
     local function loadFontFromDisk(ao)
       local ap = string.format("%s/%s.ttf", "xoco/assets/fonts", tostring(ao))
@@ -32448,7 +32644,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae = a.cR(), a.bZ(), a.cS(), a.cT(), cloneref(game:GetService("Players")).LocalPlayer
+    local aa, ab, ac, ad, ae = a.cR(), a.bZ(), a.cS(), a.cT(), __S.Players.LocalPlayer
     local function preloadFailed(af)
       if LPH_OBFUSCATED then
         ae:Kick("[xoco]\n\nAn error occurred and the script could not be loaded.")
@@ -32483,7 +32679,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af = a.m().new("ModuleController"), (cloneref(game:GetService("Players"))), (cloneref(game:GetService("ReplicatedStorage"))), {_modules = {}}, {
+    local aa, ab, ac, ad, ae, af = a.m().new("ModuleController"), (__S.Players), (__S.ReplicatedStorage), {_modules = {}}, {
       MatchmakingController = {"PlayerScripts", "Controllers", "MatchmakingController"},
       DuelController = {"PlayerScripts", "Controllers", "DuelController"},
       DuelDisplay = {"PlayerScripts", "Modules", "DuelsDisplay", "DuelDisplay"},
@@ -32727,7 +32923,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("ReplicatedStorage"))), a.m().new("NetworkController"), a.n(), {_remotes = {}, _hooks = {}, _connections = {}, _folder = nil}
+    local aa, ab, ac, ad = (__S.ReplicatedStorage), a.m().new("NetworkController"), a.n(), {_remotes = {}, _hooks = {}, _connections = {}, _folder = nil}
     local function indexRemotes(ae, af, ag)
       for ah, ai in pairs(ae:GetChildren()) do
         local aj = af == "" and ai.Name or af .. "." .. ai.Name
@@ -33367,8 +33563,8 @@ do
 end
 do
   local function __modImpl()
-    local aa = (cloneref(game:GetService("Players")))
-    cloneref(game:GetService("RunService"))
+    local aa = (__S.Players)
+    local _ = __S.RunService
     local ac, ad, ae, af = a.g(), a.t(), a.cY(), a.cZ()
     local ag, ah, ai, aj = ac.peek, ac.subscribe, aa.LocalPlayer, {_janitor = (ad.new()), _player = nil}
     local function forward(ak, al)
@@ -33430,7 +33626,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Players"))), a.g(), a.l(), a.cZ()
+    local aa, ab, ac, ad = (__S.Players), a.g(), a.l(), a.cZ()
     local ae, af, ag, ah = ab.peek, ab.subscribe, aa.LocalPlayer, {
       onCharacterAdded = ac.new(),
       onCharacterRemoving = ac.new(),
@@ -33767,7 +33963,7 @@ end
 do
   local function __modImpl()
     return LPH_JIT_MAX(function()
-      local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = (cloneref(game:GetService("CollectionService"))), (cloneref(game:GetService("Players"))), (cloneref(game:GetService("RunService"))), a.t(), a.o(), a.g(), a.n(), a.m().new("GrenadeController"), a.c0(), a.c1(), a.c2(), a.cV()
+      local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = (__S.CollectionService), (__S.Players), (__S.RunService), a.t(), a.o(), a.g(), a.n(), a.m().new("GrenadeController"), a.c0(), a.c1(), a.c2(), a.cV()
       local am, an, ao, au, av, aw = ab.LocalPlayer, af.peek, "SmokeCloud", {
         Flashbang = {fuse = 1.5},
         ["Smoke Grenade"] = {fuse = 2, smokeDuration = 15},
@@ -34225,7 +34421,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag = (cloneref(game:GetService("CollectionService"))), (cloneref(game:GetService("Players"))), a.t(), a.o(), a.g(), a.c0(), a.c4()
+    local aa, ab, ac, ad, ae, af, ag = (__S.CollectionService), (__S.Players), a.t(), a.o(), a.g(), a.c0(), a.c4()
     local ah, ai, aj, ak = ab.LocalPlayer, ae.peek, {
       {tag = "JumpPadHitbox", kind = "jumppad", label = "JUMP PAD"},
       {tag = "SubspaceTripmine", kind = "tripmine", label = "TRIPMINE"}
@@ -34325,7 +34521,7 @@ end
 do
   local function __modImpl()
     return LPH_JIT_MAX(function()
-      local aa, ab, ac, ad, ae, af, ag, ah, ai = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("ReplicatedStorage"))), a.g(), a.t(), a.l(), a.n(), a.cV(), a.c6(), a.cZ()
+      local aa, ab, ac, ad, ae, af, ag, ah, ai = (__S.Players), (__S.ReplicatedStorage), a.g(), a.t(), a.l(), a.n(), a.cV(), a.c6(), a.cZ()
       local aj, ak, al, ao, ap, aq, at, au, av, aw, ax, ay, az = ac.atom, ac.peek, aa.LocalPlayer, utf8.char(0), utf8.char(2), utf8.char(3), utf8.char(0), utf8.char(1), utf8.char(2), utf8.char(3), utf8.char(4), utf8.char(5), utf8.char(1)
       local aA, aB = {
         item = aj(nil),
@@ -35093,7 +35289,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.m().new("playerDataAccess")
+    local aa, ab = (__S.Players), a.m().new("playerDataAccess")
     local ac, ad = aa.LocalPlayer, {_controller = nil}
     local ae = LPH_NO_VIRTUALIZE(function()
       if ad._controller then return ad._controller end
@@ -35205,7 +35401,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("ReplicatedStorage"))), a.g(), a.m().new("rankCharms"), a.da()
+    local aa, ab, ac, ad = (__S.ReplicatedStorage), a.g(), a.m().new("rankCharms"), a.da()
     local ae, af, ag, ah, ai = ab.peek, {
       _built = false,
       _entries = {},
@@ -35337,7 +35533,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae = (cloneref(game:GetService("ReplicatedStorage"))), a.m().new("cosmeticLibraryAccess"), a.db(), {_library = nil, _itemLibrary = nil, _replicatedClass = nil, _skinnedWeapons = nil}, LPH_NO_VIRTUALIZE(function(ae, af)
+    local aa, ab, ac, ad, ae = (__S.ReplicatedStorage), a.m().new("cosmeticLibraryAccess"), a.db(), {_library = nil, _itemLibrary = nil, _replicatedClass = nil, _skinnedWeapons = nil}, LPH_NO_VIRTUALIZE(function(ae, af)
       if not ae then return nil end
       local ag = ae:FindFirstChild(af)
       if not ag then return nil end
@@ -35559,7 +35755,7 @@ end
 do
   local function __modImpl()
     return LPH_JIT_MAX(function()
-      local aa, ab, ac, ad, ae, af, ag = (cloneref(game:GetService("Players"))), a.n(), a.m().new("inventoryEquip"), a.db(), a.c9(), a.dc(), {
+      local aa, ab, ac, ad, ae, af, ag = (__S.Players), a.n(), a.m().new("inventoryEquip"), a.db(), a.c9(), a.dc(), {
         _installed = false,
         _originalGet = nil,
         _controller = nil,
@@ -36199,7 +36395,7 @@ local function resolveMaterialShared(as)
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, al, am, an, ao = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("CollectionService"))), a.m().new("customWrapController"), a.dc(), a.dg(), a.A(), "XocoWrapScroll", "XocoWrapScroll", {Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right}, {_injected = {}, _wrapTextures = nil, _bound = false, _started = false}, {}, nil, nil
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, al, am, an, ao = (__S.Players), (__S.RunService), (__S.CollectionService), a.m().new("customWrapController"), a.dc(), a.dg(), a.A(), "XocoWrapScroll", "XocoWrapScroll", {Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right}, {_injected = {}, _wrapTextures = nil, _bound = false, _started = false}, {}, nil, nil
     local ap, aq = LPH_NO_VIRTUALIZE(function(ap)
       if not ap:IsA("Texture") then return end
       local aq, ar = ap:GetAttribute("SpeedU"), ap:GetAttribute("SpeedV")
@@ -36477,7 +36673,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af = (cloneref(game:GetService("Players"))), a.m().new("customCharmController"), a.dc(), a.df(), a.di(), a.A()
+    local aa, ab, ac, ad, ae, af = (__S.Players), a.m().new("customCharmController"), a.dc(), a.df(), a.di(), a.A()
     local ag, ah, ai, aj = ac.runElevated, ac.ensureCustomRarity, Color3.fromRGB(230, 230, 230), {_injected = {}, _charmFolder = nil, _templateName = nil, _started = false}
     local function collectCharmNames()
       local ak, al = ac.getLibrary(), {}
@@ -36696,7 +36892,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Players"))), a.cV(), a.da(), a.g()
+    local aa, ab, ac, ad = (__S.Players), a.cV(), a.da(), a.g()
     local ae, af, ag = ad.peek, aa.LocalPlayer, {_jumpPadClass = nil, _jumpPadOriginal = nil}
     local ah, ai, aj = LPH_NO_VIRTUALIZE(function(ah)
       local ai = ae(ac.weaponInventory)
@@ -36777,7 +36973,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("ReplicatedStorage"))), a.g(), a.n(), a.m().new("finisherSpoofer"), a.cV(), a.cZ(), a.da(), a.c7()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai = (__S.Players), (__S.ReplicatedStorage), a.g(), a.n(), a.m().new("finisherSpoofer"), a.cV(), a.cZ(), a.da(), a.c7()
     local aj, ak, am = ac.peek, aa.LocalPlayer, {
       _installed = false,
       _ready = false,
@@ -37363,7 +37559,7 @@ do
 end
 do
   local function __modImpl()
-    local aa = (cloneref(game:GetService("Players")))
+    local aa = (__S.Players)
     a.cX()
     local ac, ad, ae, af = a.t(), a.g(), a.o(), a.l()
     local ag, ah = ad.peek, {
@@ -37454,7 +37650,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Players"))), a.g(), a.l(), a.dp()
+    local aa, ab, ac, ad = (__S.Players), a.g(), a.l(), a.dp()
     a.cY()
     local af, ag, ah, ai, aj, ak = a.cu(), ab.peek, ab.subscribe, aa.LocalPlayer, {
       onPlayerAdded = ac.new(),
@@ -37952,7 +38148,7 @@ do
         ai(pe._state, function(v)
           if type(v) ~= "boolean" then return end
           for _, c in pairs(aj(aq._elements)) do
-            if c.SetVisible then pcall(c.SetVisible, c, v) end
+            if c.SetVisible and not c._forceHidden then pcall(c.SetVisible, c, v) end
           end
         end)
       end
@@ -37965,6 +38161,15 @@ do
     function al.Extra(am, an, ao, ap, ...)
       local aq = an:AddElement(ap, ...)
       if not aq then return nil end
+      if ap == "Submenu" and an._state and aq._elements then
+        aq._parentEl = an
+        ai(an._state, function(v)
+          if type(v) ~= "boolean" then return end
+          for _, c in pairs(aj(aq._elements)) do
+            if c.SetVisible and not c._forceHidden then pcall(c.SetVisible, c, v) end
+          end
+        end)
+      end
       return add(am, ao, aq)
     end
     function al.StateColors(am, an, ao)
@@ -38511,7 +38716,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, af, ag, ah, ai, aj, ak, al, am, an = cloneref(game:GetService("AssetService")), Vector2.new, Enum.ImageCombineType.Overwrite, Color3.new(0, 0, 0), math.floor, math.round, math.max, math.min, math.cos, math.sin, math.rad, buffer.writeu8, buffer.readu8
+    local aa, ab, ac, ad, af, ag, ah, ai, aj, ak, al, am, an = __S.AssetService, Vector2.new, Enum.ImageCombineType.Overwrite, Color3.new(0, 0, 0), math.floor, math.round, math.max, math.min, math.cos, math.sin, math.rad, buffer.writeu8, buffer.readu8
     local ao, ap = LPH_NO_VIRTUALIZE(function(ao)
       local ap, aq = buffer.create(768), ao.Keypoints
       local ar, as = #aq, aq[1].Value
@@ -39987,7 +40192,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ai, aj = (cloneref(game:GetService("Workspace"))), a.i(), a.dx(), cloneref(gethui()), math.deg, math.atan2, math.sqrt, nil, {}
+    local aa, ab, ac, ad, ae, af, ag, ai, aj = (__S.Workspace), a.i(), a.dx(), cloneref(gethui()), math.deg, math.atan2, math.sqrt, nil, {}
     local function ensureGui()
       local ak = ai
       if ak and ak.Parent then return ak end
@@ -40296,7 +40501,7 @@ do
       aq:Submenu("opts", "Skeleton Options")
       local ar = aq:OnKey("opts")
       ar:Slider("thickness", "Thickness", 1, 1, 3, 1, nil, "px"):SetTip({title = "Thickness", body = "Line width in pixels."})
-      ar:Toggle("outline", "Outline", false):SetTip({title = "Outline", body = "Draws an outline around each bone line."})
+      ar:Toggle("outline", "Outline", true):SetTip({title = "Outline", body = "Draws an outline around each bone line."})
       local as = ar:OnKey("outline")
       as:Colorpicker("outlineColor", "Outline Color", al, 0)
       ae.Register({id = "skeletonOutline", label = "Skeleton Outline", default = al, transparency = 0})
@@ -41001,7 +41206,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("UserInputService"))), (cloneref(game:GetService("ContentProvider"))), a.f(), a.d(), a.g(), a.i(), a.dt(), a.dv(), a.dw(), a.dE(), a.dx(), a.v(), a.aA()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao = (__S.Players), (__S.RunService), (__S.UserInputService), (__S.ContentProvider), a.f(), a.d(), a.g(), a.i(), a.dt(), a.dv(), a.dw(), a.dE(), a.dx(), a.v(), a.aA()
     local ap, aq, ar, as, at, av, aw, ax, aE = ae.createElement, ag.atom, ag.peek, ag.subscribe, ae.__subscribeToBinding, "rbxassetid://10921259953", Vector3.new(0, 0, 0), Vector3.new(0.1, 0.3, 0), {
       "Head", "UpperTorso", "LowerTorso", "LeftHand", "RightHand", "LeftLowerArm", "RightLowerArm",
       "LeftUpperArm", "RightUpperArm", "LeftFoot", "RightFoot", "LeftLowerLeg", "RightLowerLeg",
@@ -41627,7 +41832,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace"))), a.ds(), a.f(), a.d(), a.g(), a.i()
+    local aa, ab, ac, ad, ae, af, ag = (__S.RunService), (__S.Workspace), a.ds(), a.f(), a.d(), a.g(), a.i()
     a.dr()
     local ai, aj, ak, al, am, an, ao, ap, aq, ar, as, at, au, av, aw, ax, ay, az, aA, aB, aC, aD, aE, aF = a.dp(), a.dt(), a.du(), a.dv(), a.dw(), a.dx(), a.dz(), a.dA(), a.dB(), a.dC(), a.dD(), a.dG(), a.dH(), a.dI(), a.dJ(), a.dK(), a.bq(), ad.createElement, af.atom, af.peek, af.subscribe, math.floor, Vector2.new, os.clock
     local aL, aO = {
@@ -41822,6 +42027,13 @@ do
         title = "Bounding Box",
         body = "Sizes the ESP box from limb positions so it fits the pose more closely."
       })
+      for _, hk in ipairs({"maxDistance", "updateRate", "elementAnimations", "deathAnimations", "bounding"}) do
+        local he = ba:Get(hk)
+        if he then
+          he._forceHidden = true
+          if he.SetVisible then pcall(he.SetVisible, he, false) end
+        end
+      end
       a1._link = a_
       a1._state = aj.new()
       a1._renderConn = nil
@@ -42012,12 +42224,40 @@ do
         })
         local n = {}
         for o, p in pairs(a5) do
+          if not ({box = true, healthbar = true, name = true, healthText = true, skeleton = true, visibleChams = true})[p.id] then
+            local hs = a1._settings[p.id]
+            local hq = hs and hs.enabled
+            if hq then
+              hq._forceHidden = true
+              pcall(hq.SetVisible, hq, false)
+              local hr = resolveSubmenuTarget(hq)
+              if hr and hr._elements then
+                for _, hc in pairs(aB(hr._elements)) do
+                  hc._forceHidden = true
+                  if hc.SetVisible then pcall(hc.SetVisible, hc, false) end
+                end
+              end
+            end
+            continue
+          end
           local q = a1._settings[p.id].enabled
           q:SetVisible(false)
           local r = resolveSubmenuTarget(q)
           n[#n + 1] = {id = p.id, label = aB(q._text), enabledElement = q, submenuElement = r}
         end
-        bb:EspElements("Elements", {elements = n, enabledMaster = a1._enabledAtom})
+        local mainEntries, chamsEntries = {}, {}
+        for _, ent in ipairs(n) do
+          if ent.id == "visibleChams" and a2.chamsLink then
+            chamsEntries[#chamsEntries + 1] = ent
+          else
+            mainEntries[#mainEntries + 1] = ent
+          end
+          ent.enabledElement._espRow = true
+        end
+        bb:EspElements("Elements", {elements = mainEntries, enabledMaster = a1._enabledAtom})
+        if a2.chamsLink and #chamsEntries > 0 then
+          a2.chamsLink:EspElements("Chams", {elements = chamsEntries, enabledMaster = a1._enabledAtom})
+        end
       end
       return a1
     end
@@ -42395,7 +42635,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.g()
+    local aa, ab = (__S.Players), a.g()
     local ac, ad = ab.atom, aa.LocalPlayer
     local ae, af = {inGame = (ac(false)), teamId = (ac("")), environmentId = (ac(""))}, LPH_NO_VIRTUALIZE(function(af, ag)
       local ah = af:GetAttribute(ag)
@@ -42952,7 +43192,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("Workspace"))), a.g(), a.t(), a.l(), a.cV(), a.dR()
+    local aa, ab, ac, ad, ae, af, ag = (__S.Players), (__S.Workspace), a.g(), a.t(), a.l(), a.cV(), a.dR()
     local ah, ai, aj = ac.atom, aa.LocalPlayer, "ShootingRangeEntities"
     local ak = {
       added = (ae.new()),
@@ -43219,6 +43459,7 @@ do
           end),
           targetSource = ak,
           previewLink = ao and ao.previewLink,
+          chamsLink = ao and ao.chamsLink,
           previewAtoms = {
             currentEquipped = {Name = "Revolver"},
             winStreak = 12,
@@ -43234,6 +43475,10 @@ do
           body = "Show ESP on players while in the lobby (when you are not in a game)."
         })
         ap = an:Get("enabled.animations.lobbyEsp")
+        if ap then
+          ap._forceHidden = true
+          if ap.SetVisible then pcall(ap.SetVisible, ap, false) end
+        end
         return ar
       end
     }
@@ -43258,7 +43503,7 @@ function a.dU()
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("Players"))), (cloneref(game:GetService("RunService"))), a.ds()
+    local aa, ab, ac, ad = (__S.Workspace), (__S.Players), (__S.RunService), a.ds()
     a.dr()
     local af, ag, ah, ai, aj, ak, al, am, an, ap, aq, ar = a.t(), a.i(), a.n(), a.cV(), a.S(), a.dU(), Color3.fromRGB(144, 255, 158), Color3.fromRGB(63, 202, 81), Vector3.new(0, -14, 0), ab.LocalPlayer, cloneref(gethui()), {}
     ar.__index = ar
@@ -43445,7 +43690,7 @@ do
 end
 do
   local function __modImpl()
-    local aa = (cloneref(game:GetService("Players")))
+    local aa = (__S.Players)
     local ab, ad, ae, af = aa.LocalPlayer, 0, nil, {}
     local function clearCache()
       ae = nil
@@ -43703,10 +43948,16 @@ do
     return function(ad, ae, af, ag, ah, ai, aj, ak)
       local al = ak or {}
       local am, an, ao, ap, aq, ar, as, at, au, av, aw, ax, ay = al.targettingConditions or {"While Reloading", "While Out Of Ammo"}, al.hitboxes or ab, al.defaultHitboxes or ac, al.showTrigger ~= false, al.showRcs ~= false, al.showAutowall ~= false, al.showBlindThreshold ~= false, al.showSmokeThreshold ~= false, al.showAimFirstBulletDelay ~= false, al.showTriggerFirstBulletDelay ~= false, al.showBulletRedirection ~= false, al.showHitChance ~= false, al.showMinDamage ~= false
-      ad:Toggle("enabled", "Enable Legitbot", false):SetTip({
+      local legitToggle = ad:Toggle("enabled", "Enable Legitbot", true):SetTip({
         title = "Enable Legitbot",
         body = "Turns on legitbot aim, trigger, and related options below."
       })
+      legitToggle._forceHidden = true
+      if legitToggle.SetVisible then pcall(legitToggle.SetVisible, legitToggle, false) end
+      pcall(legitToggle._state, true)
+      task.delay(2, function()
+        pcall(legitToggle._state, true)
+      end)
       if #am > 0 then
         local az, aA = false, false
         for aB, aC in pairs(am) do
@@ -43995,7 +44246,7 @@ do
       end
       if aw then
         aj:Toggle("enabled", "Enable Redirection", false):SetTip({title = "Enable Redirection", body = "Redirects your bullets towards the enemy."})
-        aj:Slider("fov", "Field of View", 30, 0, 180, 1, nil, "°"):SetTip({title = "Field of View", body = "How wide the bullet redirection search area is."})
+        aj:Slider("fov", "Field of View", 30, 0, 180, 1, nil, "°"):SetTip({title = "Field of View", body = "How wide the silent aim search area is."})
         aj:Slider("chance", "Redirect Chance", 100, 0, 100, 1, nil, "%"):SetTip({
           title = "Redirect Chance",
           body = "Percent of your shots that get redirected to the target. Lower values let some bullets fly where you actually aimed."
@@ -44003,7 +44254,7 @@ do
         if ar then
           aj:Toggle("autowall", "Autowall", false):SetTip({
             title = "Autowall",
-            body = "Allows bullet redirection to lock targets through penetrable walls."
+            body = "Allows silent aim to lock targets through penetrable walls."
           })
         end
         aj:Dropdown("hitboxes", "Hitboxes", an, ao):SetMode("multi"):SetMin(1):SetTip({title = "Hitboxes", body = "Body parts the bullets can redirect to."})
@@ -44048,15 +44299,15 @@ do
         aS:Colorpicker("color", "Fill Color", ColorSequence.new(Color3.fromRGB(255, 85, 88)), 0.5):SetTip({title = "Fill Color", body = "Fill color of the triggerbot FOV circle."})
       end
       if aw then
-        aO:Toggle("bulletRedirection", "Bullet Redirection", true):SetTip({
-          title = "Bullet Redirection",
-          body = "Shows the bullet redirection FOV circle. Uses the separate bullet redirection FOV slider, not aim FOV."
+        aO:Toggle("bulletRedirection", "Silent Aim", true):SetTip({
+          title = "Silent Aim",
+          body = "Shows the silent aim FOV circle. Uses the separate silent aim FOV slider, not aim FOV."
         })
         local aR = aO:OnKey("bulletRedirection")
-        aR:Submenu("opts", "Bullet Redirection")
+        aR:Submenu("opts", "Silent Aim")
         local aS = aR:OnKey("opts")
-        aS:Colorpicker("outlineColor", "Outline Color", ColorSequence.new(Color3.fromRGB(111, 0, 255)), 0):SetTip({title = "Outline Color", body = "Border color of the bullet redirection FOV circle."})
-        aS:Colorpicker("color", "Fill Color", ColorSequence.new(Color3.fromRGB(111, 0, 255)), 0.5):SetTip({title = "Fill Color", body = "Fill color of the bullet redirection FOV circle."})
+        aS:Colorpicker("outlineColor", "Outline Color", ColorSequence.new(Color3.fromRGB(111, 0, 255)), 0):SetTip({title = "Outline Color", body = "Border color of the silent aim FOV circle."})
+        aS:Colorpicker("color", "Fill Color", ColorSequence.new(Color3.fromRGB(111, 0, 255)), 0.5):SetTip({title = "Fill Color", body = "Fill color of the silent aim FOV circle."})
       end
       if al.extraVisuals then al.extraVisuals(ai) end
     end
@@ -44072,7 +44323,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Workspace"))), math.tan, math.rad, math.min
+    local aa, ab, ac, ad = (__S.Workspace), math.tan, math.rad, math.min
     local ae, af, ag, ah = aa.CurrentCamera, 0, nil, nil
     local ai = LPH_NO_VIRTUALIZE(function()
       local ai = ae
@@ -44294,7 +44545,7 @@ end
 do
   local function __modImpl()
     return LPH_JIT_MAX(function()
-      local aa, ab, ac, ad = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("UserInputService"))), (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("Players")))
+      local aa, ab, ac, ad = (__S.RunService), (__S.UserInputService), (__S.Workspace), (__S.Players)
       local ae, af, ag, ah = ac.CurrentCamera, a.g(), a.f(), a.ds()
       a.dr()
       local aj, ak, al, am, an, ao, ap, aq, ar, as, at, au, av, aw, ax = a.aF(), a.dp(), a.cx(), a.cw(), a.d_(), a.d1(), a.d2(), a.d3(), a.cu(), a.v(), a.dx(), a.d0(), af.peek, ag.__subscribeToBinding, ad.LocalPlayer
@@ -46187,7 +46438,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("CollectionService")))
+    local aa, ab = (__S.Players), (__S.CollectionService)
     local ac, ae, af, ag, ah = aa.LocalPlayer, {}, -math.huge, nil, {}
     ah.get = LPH_NO_VIRTUALIZE(function()
       local ai, aj = os.clock(), ac:GetAttribute("EnvironmentID")
@@ -46348,7 +46599,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag = (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("RunService"))), a.g(), a.n(), a.c7(), a.d5(), a.d6()
+    local aa, ab, ac, ad, ae, af, ag = (__S.Workspace), (__S.RunService), a.g(), a.n(), a.c7(), a.d5(), a.d6()
     local ah, ao, ap = ac.peek, Vector3.new(0, -1, 0), Vector3.new(0, 1, 0)
     local aq, ar, aw, ax, ay, az, aA, aB, aC, aD, aE, aF, aG, aH, aI, aJ, aK, aL, aM, aN, aO, aP, aQ, aR, aS, aT, aU, aV, aW, aX, aY, aZ, a_, a0, a1, a2, a4, a5, a6, a7, a9, b, ba = {
       ao,
@@ -46746,8 +46997,8 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace")))
-    cloneref(game:GetService("CollectionService"))
+    local aa, ab = (__S.RunService), (__S.Workspace)
+    local _ = __S.CollectionService
     local ad, ae, af, ag, ah = a.bU(), a.dp(), a.cZ(), a.c7(), a.ds()
     a.dr()
     local aj, ak = a.i(), a.g()
@@ -47376,7 +47627,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Workspace"))), a.S(), a.i(), Color3.fromRGB(255, 255, 255)
+    local aa, ab, ac, ad = (__S.Workspace), a.S(), a.i(), Color3.fromRGB(255, 255, 255)
     local ag = aa.CurrentCamera
     aa:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
       ag = aa.CurrentCamera
@@ -47470,7 +47721,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("RunService"))), a.g(), a.ds()
+    local aa, ab, ac = (__S.RunService), a.g(), a.ds()
     a.dr()
     local ae, af, ag, ah, ai, aj, ak, am = a.aF(), a.cx(), a.ea(), ab.peek, Color3.fromRGB(0, 255, 195), Color3.fromRGB(255, 150, 152), Color3.fromRGB(207, 152, 255), {}
     am.__index = am
@@ -47489,9 +47740,9 @@ do
       aq:Extra(ar, "aimColor", "Colorpicker", "Color", ai, 0)
       local as = aq:Toggle("trigger", "Triggerbot", true):SetTip({title = "Triggerbot", body = "Show the indicator on the triggerbot target."})
       aq:Extra(as, "triggerColor", "Colorpicker", "Color", aj, 0)
-      local at = aq:Toggle("redirection", "Bullet Redirection", true):SetTip({
-        title = "Bullet Redirection",
-        body = "Show the indicator on the bullet redirection target."
+      local at = aq:Toggle("redirection", "Silent Aim", true):SetTip({
+        title = "Silent Aim",
+        body = "Show the indicator on the silent aim target."
       })
       aq:Extra(at, "redirectionColor", "Colorpicker", "Color", ak, 0)
       aq:Slider("size", "Size", 26, 8, 64, 1, nil, "px"):SetTip({title = "Size", body = "Indicator circle size in pixels."})
@@ -47577,7 +47828,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af = (cloneref(game:GetService("RunService"))), a.g(), a.f(), a.e(), a.d(), a.ds()
+    local aa, ab, ac, ad, ae, af = (__S.RunService), a.g(), a.f(), a.e(), a.d(), a.ds()
     a.dr()
     local ah, ai, aj, ak, al, am, an = a.i(), a.H(), a._(), a.d7(), ac.createElement, ab.peek, ad.useAtom
     local ao, ap, aq, ar, as, at, au = ai.colors.window.element, Color3.fromRGB(225, 45, 45), Color3.fromRGB(60, 220, 70), Color3.fromRGB(18, 18, 22), Color3.fromRGB(0, 0, 0), LPH_NO_VIRTUALIZE(function(at)
@@ -47766,7 +48017,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = game:GetService("Lighting"), game:GetService("Workspace")
+    local aa, ab = __S.Lighting, __S.Workspace
     local ac, ad, ae, af, ag = ab.CurrentCamera, a.S(), a.ds(), a.t(), a.f()
     a.dr()
     local ai, aj, ak, al, am, an, ao, ap = a.n(), a.i(), ag.__subscribeToBinding, {FlashbangColorCorrection = true, WarmupColorCorrection = true}, {"Brightness", "Saturation", "Contrast", "TintColor"}, {
@@ -48255,7 +48506,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("Lighting"))), a.ds(), a.f()
+    local aa, ab, ac = (__S.Lighting), a.ds(), a.f()
     a.dr()
     local ae, af, ag, ah = a.n(), ac.__subscribeToBinding, {
       "Density", "Offset", "Color", "Decay", "Glare", "Haze"
@@ -48402,7 +48653,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("Lighting"))), (cloneref(game:GetService("HttpService"))), a.ds()
+    local aa, ab, ac = (__S.Lighting), (__S.HttpService), a.ds()
     a.dr()
     local ae, af, ag = a.n(), a.S(), "xoco/assets/skies"
     local function readManifest(ah)
@@ -49196,7 +49447,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("ReplicatedStorage")))
+    local aa, ab = (__S.Players), (__S.ReplicatedStorage)
     local ac, ad = aa.LocalPlayer, {}
     function ad.GetAll()
       local ae, af = {}, ab:FindFirstChild("Modules")
@@ -49595,7 +49846,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("RunService"))), a.cV(), a.ds()
+    local aa, ab, ac = (__S.RunService), a.cV(), a.ds()
     a.dr()
     local ae, af, ag = a.t(), "xoco_fov", {}
     ag.__index = ag
@@ -49701,7 +49952,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace"))), a.ds()
+    local aa, ab, ac = (__S.RunService), (__S.Workspace), a.ds()
     a.dr()
     local ae, af, ag, ah, ai = a.dU(), "xoco_aspectRatio", Enum.RenderPriority.Camera.Value + 1, {tension = 450, friction = 32, start = true, precision = 0.0005}, CFrame.new
     local aj, ak = CFrame.new(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), {}
@@ -49904,7 +50155,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.ds()
+    local aa, ab = (__S.Players), a.ds()
     a.dr()
     local ad, ae, af = a.t(), a.ej(), aa.LocalPlayer
     local function getDuelController()
@@ -50026,7 +50277,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag = a.f(), a.e(), a.T(), a.g(), a.S(), (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace")))
+    local aa, ab, ac, ad, ae, af, ag = a.f(), a.e(), a.T(), a.g(), a.S(), (__S.RunService), (__S.Workspace)
     local ah = ag.CurrentCamera
     ag:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
       ah = ag.CurrentCamera
@@ -50430,7 +50681,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = a.f(), a.e(), a.T(), a.g(), a.S(), a._(), a.c1(), a.cZ(), (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("Players"))), (cloneref(game:GetService("CollectionService")))
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al = a.f(), a.e(), a.T(), a.g(), a.S(), a._(), a.c1(), a.cZ(), (__S.RunService), (__S.Workspace), (__S.Players), (__S.CollectionService)
     local am, an, ao, ap, aq, ar, as, at, au, aE, aF, aG, aH, aI, aJ, aK, aL, aP, aQ, aT, aU, aV, aW, aX, aY = ak.LocalPlayer, aa.createElement, aa.useBinding, aa.useEffect, ac.useSpring, ab.useAtom, ad.atom, ad.subscribe, ad.peek, Color3.fromRGB(18, 18, 18), Vector2.new(0.5, 0.5), Vector2.new(1.22, 1.22), UDim2.fromScale(0.46, 0.055), UDim2.fromScale(0.5, 0.84), Vector2.new(0.5, 0.5), UDim.new(1, 0), UDim.new(1, 0), UDim2.fromScale(0.5, 0.7), UDim2.fromScale(0.8, 0.2), {dampingRatio = 0.65, frequency = 3.5, precision = 0.005}, {dampingRatio = 1.2, frequency = 9, precision = 0.5}, {dampingRatio = 1, frequency = 5, precision = 0.5}, {dampingRatio = 0.7, frequency = 4, precision = 0.005}, {dampingRatio = 1.2, frequency = 9, precision = 0.005}, RaycastParams.new()
     aY.FilterType = Enum.RaycastFilterType.Include
     aY.IgnoreWater = true
@@ -50989,7 +51240,7 @@ do
 end
 do
   local function __modImpl()
-    local aa = game:GetService("Workspace")
+    local aa = __S.Workspace
     local ab, ac, ad, ae, af = aa.Terrain, a.i(), a.S(), {
       Stretch = Enum.TextureMode.Stretch,
       Wrap = Enum.TextureMode.Wrap,
@@ -51043,7 +51294,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, aj = (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("RunService"))), a.i(), a.dx(), cloneref(gethui()), math.deg, math.atan2, math.sqrt, nil
+    local aa, ab, ac, ad, ae, af, ag, ah, aj = (__S.Workspace), (__S.RunService), a.i(), a.dx(), cloneref(gethui()), math.deg, math.atan2, math.sqrt, nil
     local function ensureGui()
       local ak = aj
       if ak and ak.Parent then return ak end
@@ -51217,7 +51468,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("HttpService"))), a.t(), a.ds()
+    local aa, ab, ac, ad = (__S.RunService), (__S.HttpService), a.t(), a.ds()
     a.dr()
     local af, ag, ah, ai, aj = a.ex(), a.ey(), a.ez(), a.S(), {}
     aj.__index = aj
@@ -52002,7 +52253,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = cloneref(game:GetService("Workspace")), (cloneref(game:GetService("RunService"))), a.dU()
+    local aa, ab, ac = __S.Workspace, (__S.RunService), a.dU()
     a.l()
     local ae = a.ds()
     a.dr()
@@ -52254,7 +52505,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = cloneref(game:GetService("Workspace")), (cloneref(game:GetService("RunService"))), a.dU()
+    local aa, ab, ac = __S.Workspace, (__S.RunService), a.dU()
     a.l()
     local ae = a.ds()
     a.dr()
@@ -52551,7 +52802,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("RunService"))), a.dp(), a.dU()
+    local aa, ab, ac, ad = (__S.Workspace), (__S.RunService), a.dp(), a.dU()
     a.l()
     local af, ag, ah = a.f(), a.ds(), a.i()
     a.dr()
@@ -52804,7 +53055,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace"))), a.dp(), a.dU()
+    local aa, ab, ac, ad = (__S.RunService), (__S.Workspace), a.dp(), a.dU()
     a.l()
     local af, ag, ah, ai, aj = a.f(), a.ds(), a.i(), a.dx(), a.dF()
     a.dr()
@@ -53246,7 +53497,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.ds()
+    local aa, ab = (__S.Players), a.ds()
     a.dr()
     local ad, ae, af, ag, ah, ai = a.n(), a.t(), a.cV(), a.cm(), aa.LocalPlayer, utf8.char(0)
     utf8.char(1)
@@ -53328,7 +53579,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.ds()
+    local aa, ab = (__S.Players), a.ds()
     a.dr()
     local ad, ae, af, ag, ah, aj = a.t(), a.cV(), a.cm(), a.cW(), a.c7(), {HitboxHead = "head", HitboxBody = "body", HumanoidRootPart = "body"}
     local function hitboxLabel(ak)
@@ -53428,7 +53679,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("HttpService"))), a.f()
+    local aa, ab, ac = (__S.Workspace), (__S.HttpService), a.f()
     a.l()
     local ae = a.ds()
     a.dr()
@@ -53653,7 +53904,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Players"))), a.eR(), a.c7(), a.dp()
+    local aa, ab, ac, ad = (__S.Players), a.eR(), a.c7(), a.dp()
     a.dr()
     local af = {
       new = function(ag)
@@ -53692,7 +53943,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Workspace"))), a.f()
+    local aa, ab = (__S.Workspace), a.f()
     a.l()
     local ad = a.ds()
     a.dr()
@@ -53867,7 +54118,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah = (cloneref(game:GetService("CollectionService"))), (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("ReplicatedStorage"))), a.cV(), a.ds(), a.t(), a.g(), a.n()
+    local aa, ab, ac, ad, ae, af, ag, ah = (__S.CollectionService), (__S.Workspace), (__S.ReplicatedStorage), a.cV(), a.ds(), a.t(), a.g(), a.n()
     a.dr()
     local aj, ak, al, am, ao = a.c6(), a.eV(), ag.peek, ag.subscribe, nil
     local function shakeUpdateFn()
@@ -54886,7 +55137,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("CollectionService"))), (cloneref(game:GetService("RunService"))), a.ds(), a.t()
+    local aa, ab, ac, ad = (__S.CollectionService), (__S.RunService), a.ds(), a.t()
     a.dr()
     local af = a.g()
     local ag, ah, ai = af.peek, af.subscribe, {}
@@ -55148,7 +55399,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("Players"))), a.eX(), a.cV()
+    local aa, ab, ac = (__S.Players), a.eX(), a.cV()
     a.dr()
     local ae, af = {
       {
@@ -55220,7 +55471,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.n()
+    local aa, ab = (__S.Players), a.n()
     local ac, ad, ae, af = aa.LocalPlayer, {}, {own = true, other = true, grenade = true}, {
       own = {removed = false, color = nil},
       other = {removed = false, color = nil},
@@ -55600,7 +55851,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("UserInputService"))), a.g(), a.ds()
+    local aa, ab, ac, ad = (__S.RunService), (__S.UserInputService), a.g(), a.ds()
     a.dr()
     local af, ag, ah, ai, aj, ak = a.t(), a.c7(), a.v(), ac.peek, Enum.UserInputType.MouseButton1, {}
     ak.__index = ak
@@ -55945,7 +56196,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ae, af, ag, ah = (cloneref(game:GetService("Workspace"))), {Slingshot = true, CoreProjectile = true, OuterProjectile = true}, {}, false, nil, nil
+    local aa, ab, ae, af, ag, ah = (__S.Workspace), {Slingshot = true, CoreProjectile = true, OuterProjectile = true}, {}, false, nil, nil
     local function onProjectile(ai)
       if not (ai:IsA("BasePart") or ai:IsA("Model")) then return end
       if not ab[ai.Name] then return end
@@ -56001,7 +56252,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Players"))), (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("ReplicatedStorage"))), a.g(), a.t(), a.ds()
+    local aa, ab, ac, ad, ae, af, ag = (__S.RunService), (__S.Players), (__S.Workspace), (__S.ReplicatedStorage), a.g(), a.t(), a.ds()
     a.dr()
     local ai, aj, ak, al, am, an, ao, ap, aq, ar, as, at, au, av = a.cZ(), a.cV(), a.c7(), a.dp(), a.e4(), a.cu(), a.e5(), a.d5(), a.d7(), ae.peek, ae.subscribe, ab.LocalPlayer, {
       "HitboxHead", "Head", "UpperTorso", "Torso", "HitboxBody", "HumanoidRootPart", "LowerTorso"
@@ -56013,7 +56264,7 @@ do
       end
       return ax
     end
-    local aw, ax, az, aA, aB, aG, aH, aI, aJ, aK, aM = utf8.char(2), "̰", {Primary = 1, Secondary = 2, Melee = 3}, {"Primary", "Secondary", "Melee"}, {"Reload", "Switch"}, utf8.char(1), utf8.char(0), utf8.char(1), utf8.char(2), utf8.char(3), LPH_NO_VIRTUALIZE(function(aM)
+    local aw, ax, az, aA, aB, aG, aH, aI, aJ, aK, aM = utf8.char(2), "̰", {Primary = 1, Secondary = 2, Melee = 3}, {"Primary", "Secondary", "Melee"}, {"Reload", "Switch", "Swap Or Reload"}, utf8.char(1), utf8.char(0), utf8.char(1), utf8.char(2), utf8.char(3), LPH_NO_VIRTUALIZE(function(aM)
       local aN, aO, aP = aM:ToOrientation()
       return {
         [utf8.char(0)] = aM.X,
@@ -56072,6 +56323,14 @@ do
       if aT:Get("IsAiming") then return end
       aT:SetReplicate("IsAiming", true)
     end
+    local function slotPriority(slot)
+      local out = {}
+      if table.find(aA, slot) then out[1] = slot end
+      for _, n in ipairs(aA) do
+        if n ~= slot then out[#out + 1] = n end
+      end
+      return out
+    end
     local aT = {}
     aT.__index = aT
     setmetatable(aT, {__index = ag})
@@ -56084,9 +56343,9 @@ do
       })
       aU:Options("weapon", "Weapon")
       local aW = aU:OnKey("weapon")
-      aW:PriorityList("weaponPriority", "Weapon Priority", aA, aA):SetTip({
-        title = "Weapon Priority",
-        body = "Order ragebot prefers weapons in. Drag a row up; top row is highest priority."
+      aW:Dropdown("weaponSlot", "Weapon Slot", aA, "Primary"):SetTip({
+        title = "Weapon Slot",
+        body = "Which weapon slot the ragebot equips first. The other slots are used as fallback."
       })
       aW:Dropdown("onEmpty", "On Empty", aB, aB[1]):SetTip({
         title = "On Empty",
@@ -56105,10 +56364,14 @@ do
       local aY = aX:OnKey("voidSpam")
       aY:Submenu("opts", "Void Spam")
       local aZ = aY:OnKey("opts")
-      aZ:RangeSlider("interval", "Interval", 0.1, 1, 0.01, 5, 0.01, nil, "s"):SetTip({
-        title = "Interval",
-        body = "Each swap waits a random time picked between the low and high values."
+      aZ:Slider("hide", "Hide", 0.2, 0.05, 1, 0.01, nil, "s"):SetTip({
+        title = "Hide",
+        body = "How long you stay in the void before swapping back to the target."
       })
+      aZ:Slider("attack", "Attack", 0.2, 0.05, 1, 0.01, nil, "s"):SetTip({
+        title = "Attack",
+        body = "How long you stay on the target before hiding again."
+      }):SameLine()
       aV._link = aU
       aV._janitor = af.new()
       aV._cache = {
@@ -56121,11 +56384,11 @@ do
         onEmpty = aB[1],
         hideReload = true
       }
-      aV._voidIntervalElement = aZ:Get("interval")
+      aV._voidLink = aZ
       aV._voidSwapInterval = 0.1
       do
-        local a_ = aW:Peek("weaponPriority")
-        if type(a_) == "table" then aV._cache.weaponPriority = a_ end
+        local a_ = aW:Peek("weaponSlot")
+        if type(a_) == "string" then aV._cache.weaponPriority = slotPriority(a_) end
         local a0 = aW:Peek("onEmpty")
         if type(a0) == "string" then aV._cache.onEmpty = a0 end
         aV._cache.hideReload = aW:Peek("hideReload") ~= false
@@ -56160,8 +56423,8 @@ do
       aV:Track(aX:Get("voidSpam"):OnChange(function(a_)
         aV._cache.voidSpam = a_ == true
       end))
-      aV:Track(aW:Get("weaponPriority"):OnChange(function(a_)
-        if type(a_) == "table" then aV._cache.weaponPriority = a_ end
+      aV:Track(aW:Get("weaponSlot"):OnChange(function(a_)
+        if type(a_) == "string" then aV._cache.weaponPriority = slotPriority(a_) end
         if aV._cache.enabled and ar(ai.alive) then aV:_manageWeapon() end
       end))
       aV:Track(aW:Get("onEmpty"):OnChange(function(a_)
@@ -56250,13 +56513,21 @@ do
         local ba = ak.GetLocalFighter()
         b = ba and ba.EquippedItem
       end
+      aU._fbD, aU._fbT, aU._fbP = nil, nil, nil
       for ba, bb in pairs(al.GetAll()) do
         if not ar(bb.alive) then continue end
         if ar(bb.isInvincible) then continue end
         local bc = bb:GetPlayer()
         aU._skipUntil = aU._skipUntil or {}
         local su = aU._skipUntil[bc]
-        if su and os.clock() < su and not a7 then continue end
+        if su and os.clock() < su and not a7 then
+          local sf = aQ(ar(bb.parts) or {})
+          if sf then
+            local dd = (sf.Position - aX).Magnitude
+            if not aU._fbD or dd < aU._fbD then aU._fbD, aU._fbT, aU._fbP = dd, bb, sf end
+          end
+          continue
+        end
         if a7 then
           if bc ~= a7 then continue end
         else
@@ -56299,12 +56570,13 @@ do
           aU._rotPlayer, aU._rotSince, aU._rotHp = pl, os.clock(), hpNow
         elseif hpNow < (aU._rotHp or hpNow) then
           aU._rotSince, aU._rotHp = os.clock(), hpNow
-        elseif os.clock() - aU._rotSince > 2.5 then
-          aU._skipUntil[pl] = os.clock() + 3
+        elseif os.clock() - aU._rotSince > 1.5 then
+          aU._skipUntil[pl] = os.clock() + 1.5
           aU._rotPlayer = nil
         end
         return a_, a0, nil
       end
+      if not a4 and aU._fbT and aU._fbP then return aU._fbT, aU._fbP, nil end
       if a4 and os.clock() - aU._lastManipFail >= 0.1 then
         local ba = aq.solveShotOrigin(aZ, a4.Position)
         if ba then return a3, a4, ba end
@@ -56445,12 +56717,12 @@ do
       return aU(a5, aX)
     end)
     function aT._randomVoidInterval(aV)
-      local aW = aV._voidIntervalElement
+      local aW = aV._voidLink
       if aW then
-        local aX = aW:GetRandomValue()
-        if type(aX) == "number" then return aX > 10 and aX / 1000 or math.max(aX, 0.01) end
+        local ok, aX = pcall(aW.Peek, aW, aV._swapOnVoid and "hide" or "attack")
+        if ok and type(aX) == "number" then return math.max(aX, 0.02) end
       end
-      return 0.1
+      return 0.2
     end
     aT._shouldVoidThisTick = LPH_NO_VIRTUALIZE(function(aV)
       if not aV._cache.voidSpam then return false end
@@ -56492,7 +56764,13 @@ do
       if type(aW) ~= "table" or #aW == 0 then return end
       local aX = aV:_getLoadout()
       if next(aX) == nil then return end
-      local aY, aZ, a_ = aV._cache.onEmpty == "Switch", nil, false
+      local swapOrReload = aV._cache.onEmpty == "Swap Or Reload"
+      local aY, aZ, a_ = aV._cache.onEmpty == "Switch" or swapOrReload, nil, false
+      for pass = 1, swapOrReload and 2 or 1 do
+      if pass == 2 then
+        if aZ then break end
+        aY = false
+      end
       for a0, a1 in pairs(aW) do
         local a2 = az[a1]
         local a3 = a2 and aX[a2]
@@ -56505,6 +56783,7 @@ do
         end
         aZ = a2
         break
+      end
       end
       if not aZ then return end
       if ak.GetEquippedSlot() ~= aZ then
@@ -56585,8 +56864,16 @@ do
         do
           local okv, vel = pcall(ar, a8.velocity)
           if okv and typeof(vel) == "Vector3" then
-            local hv = Vector3.new(vel.X, 0, vel.Z) * 0.06
-            if hv.Magnitude > 5 then hv = hv.Unit * 5 end
+            local RC0 = getgenv().__xoco_rage or {}
+            local leadT = RC0.lead or 0.06
+            if (RC0.leadMode or "Auto") == "Auto" then
+              local okp, ping = pcall(function()
+                return __S.Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+              end)
+              leadT = math.clamp((okp and type(ping) == "number" and ping or 60) / 2000 + 0.03, 0.03, 0.22)
+            end
+            local hv = Vector3.new(vel.X, 0, vel.Z) * leadT
+            if hv.Magnitude > 8 then hv = hv.Unit * 8 end
             lead = hv
           end
         end
@@ -56612,35 +56899,104 @@ do
                 end
               end
             end
-            local height = 10
-            pcall(function()
-              local rp = RaycastParams.new()
-              rp.FilterType = Enum.RaycastFilterType.Exclude
-              rp.IgnoreWater = true
-              rp.FilterDescendantsInstances = {at.Character, ar(a8.character)}
-              local from = P
-              local left = 10
-              for _ = 1, 4 do
-                local hit = workspace:Raycast(from, Vector3.new(0, left, 0), rp)
-                if not hit then break end
-                if hit.Instance.CanCollide and hit.Instance.Transparency < 1 then
-                  height = math.max((hit.Position.Y - P.Y) - 1.5, 1.5)
-                  break
+            local RC = getgenv().__xoco_rage or {}
+            local mode = RC.mode or "Above"
+            local nowT = os.clock()
+            local height = RC.height or 10
+            local maxH = height
+            local rp = RaycastParams.new()
+            rp.FilterType = Enum.RaycastFilterType.Exclude
+            rp.IgnoreWater = true
+            rp.FilterDescendantsInstances = {at.Character, ar(a8.character)}
+            if RC.autoHeight ~= false and (mode == "Above" or mode == "Orbit") then
+              pcall(function()
+                local from, left = P, maxH
+                for _ = 1, 4 do
+                  local hit = workspace:Raycast(from, Vector3.new(0, left, 0), rp)
+                  if not hit then break end
+                  if hit.Instance.CanCollide and hit.Instance.Transparency < 1 then
+                    height = math.max((hit.Position.Y - P.Y) - 1.5, 1.5)
+                    break
+                  end
+                  local used = hit.Position.Y - from.Y + 0.05
+                  from = Vector3.new(from.X, hit.Position.Y + 0.05, from.Z)
+                  left = left - used
+                  if left <= 0 then break end
                 end
-                local used = hit.Position.Y - from.Y + 0.05
-                from = Vector3.new(from.X, hit.Position.Y + 0.05, from.Z)
-                left = left - used
-                if left <= 0 then break end
+              end)
+            end
+            local p2, orig
+            if mode == "Orbit" then
+              local r = RC.orbitRadius or 6
+              if RC.orbitSpiral then r = r * (0.55 + 0.45 * math.abs(math.sin(nowT * 1.7))) end
+              if (RC.orbitRandom or 0) > 0 then r = math.max(r + (math.random() - 0.5) * RC.orbitRandom, 0.5) end
+              local dir = RC.orbitDir == "Counter Clockwise" and -1 or 1
+              if RC.orbitDir == "Random" then
+                aV._orbitFlip = aV._orbitFlip or 1
+                if nowT - (aV._orbitFlipAt or 0) > 1.2 then
+                  aV._orbitFlipAt = nowT
+                  aV._orbitFlip = math.random() < 0.5 and -1 or 1
+                end
+                dir = aV._orbitFlip
               end
-            end)
-            local p2
-            if count then
-              p2 = (CFrame.new(P) * a9.CFrame.Rotation * CFrame.new(0, 0, count * 1.5)).Position + Vector3.new(0, height, 0)
-            else
-              p2 = P + Vector3.new(0, height, 0)
+              local ang = nowT * math.rad(RC.orbitSpeed or 120) * dir
+              local oh = math.min(RC.orbitHeight or 6, RC.autoHeight ~= false and height or 1e9)
+              p2 = P + Vector3.new(math.cos(ang) * r, oh, math.sin(ang) * r)
+            elseif mode == "Glue" then
+              local off = RC.glueOffset or 2
+              local side = RC.glueSide or "Behind"
+              if side == "Above" then
+                p2 = P + Vector3.new(0, off, 0)
+              elseif side == "Below" then
+                p2 = P - Vector3.new(0, off, 0)
+              else
+                local lv = a9.CFrame.LookVector
+                lv = Vector3.new(lv.X, 0, lv.Z)
+                if lv.Magnitude < 0.01 then lv = Vector3.new(0, 0, 1) else lv = lv.Unit end
+                p2 = P - lv * off
+              end
+            elseif mode == "In Wall" then
+              local WL = a.zWall()
+              WL.setTarget(a8)
+              if RC.wallAI ~= false then
+                local sp, og, key = WL.pick(P, {char = ar(a8.character)})
+                if sp then
+                  p2, orig = sp, og
+                  aV._wallKey = key
+                end
+              else
+                local range, bestD = RC.wallRange or 16, math.huge
+                pcall(function()
+                  for i = 0, 15 do
+                    local ang = i / 16 * math.pi * 2
+                    local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+                    local hit = workspace:Raycast(P, dir * range, rp)
+                    if hit and hit.Instance.CanCollide and hit.Instance.Transparency < 1 then
+                      local sz = hit.Instance.Size
+                      local thick = math.min(sz.X, sz.Y, sz.Z)
+                      if thick >= 1 then
+                        local d = (hit.Position - P).Magnitude
+                        if d < bestD then
+                          bestD = d
+                          p2 = hit.Position + dir * math.min(thick * 0.5, 0.9)
+                          orig = hit.Position - dir * 0.15
+                        end
+                      end
+                    end
+                  end
+                end)
+              end
+            end
+            if not p2 then
+              if count and RC.shieldSide ~= false then
+                p2 = (CFrame.new(P) * a9.CFrame.Rotation * CFrame.new(0, 0, count * 1.5)).Position + Vector3.new(0, height, 0)
+              else
+                p2 = P + Vector3.new(0, height, 0)
+              end
             end
             be = CFrame.new(p2) * CFrame.fromOrientation(math.rad(90), 0, 0)
-            bc = p2 + (ar(ai.isCrouching) == true and Vector3.new(0, 0.25, 0) or Vector3.new(0, 1.75, 0))
+            local crouchY, standY = RC.crouchOrigin or 0.25, RC.standOrigin or 1.75
+            bc = orig or (p2 + (ar(ai.isCrouching) == true and Vector3.new(0, crouchY, 0) or Vector3.new(0, standY, 0)))
           end
           if am.HasStrafeOverrides() then
             local bf = aV._strafeArg
@@ -56669,6 +57025,9 @@ do
           end
         end
         if a6 and bc and bb then
+          if aV._wallKey and (getgenv().__xoco_rage or {}).mode == "In Wall" then
+            a.zWall().noteShot(aV._wallKey)
+          end
           aV:_queueShot(a0, a7, bc, bb, a8:GetPlayer(), a3 ~= nil)
         else
           aV._pendingShot = nil
@@ -56701,7 +57060,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("Workspace"))), a.g(), a.ds()
+    local aa, ab, ac = (__S.Workspace), a.g(), a.ds()
     a.dr()
     local ae, af, ag, ah, ai, aj, ak, al = a.t(), a.cW(), a.c7(), a.cZ(), a.dp(), ab.peek, "Replication.Fighter.UpdateCameraRotation", {}
     al.__index = al
@@ -56795,7 +57154,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("RunService"))), a.g(), a.ds()
+    local aa, ab, ac, ad = (__S.Players), (__S.RunService), a.g(), a.ds()
     a.dr()
     local af, ag, ah, ai, aj, ak, al, am, an, aq, ar = a.cZ(), a.dp(), a.c7(), a.d5(), a.bU(), aa.LocalPlayer, ac.peek, ac.subscribe, tick, "On Hurt", "Predictive"
     local as, at = {"On Hurt", "Predictive"}, RaycastParams.new()
@@ -56975,7 +57334,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.ds()
+    local aa, ab = (__S.Players), a.ds()
     a.dr()
     local ad, ae, af, ag, ah, ai, aj, ak, al = a.t(), a.cV(), a.cW(), aa.LocalPlayer, "Auto", "Random", "Replication.Fighter.PickWeapons", "Duels.PickWeaponsAheadOfTime", {
       {key = "primary", label = "Primary", class = "Primary"},
@@ -57157,7 +57516,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.cW()
+    local aa, ab = (__S.Players), a.cW()
     local ac, ad, ae = aa.LocalPlayer, "Duels.Vote", {}
     local function getDuelController()
       local af = ac:FindFirstChild("PlayerScripts")
@@ -57428,7 +57787,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.ds()
+    local aa, ab = (__S.Players), a.ds()
     a.dr()
     local ad, ae, af, ag, ah, ai, aj = a.t(), a.cW(), a.O(), aa.LocalPlayer, "Matchmaking.JoinQueue", "Matchmaking.UpdateQueueStatus", "Misc.QueueReady"
     local function getMatchmakingController()
@@ -57628,7 +57987,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.ds()
+    local aa, ab = (__S.Players), a.ds()
     a.dr()
     local ad, ae = a.n(), aa.LocalPlayer
     local function getButtonsClass()
@@ -57811,7 +58170,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af = (cloneref(game:GetService("UserInputService"))), (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace"))), a.cZ(), a.fg(), a.ds()
+    local aa, ab, ac, ad, ae, af = (__S.UserInputService), (__S.RunService), (__S.Workspace), a.cZ(), a.fg(), a.ds()
     a.dr()
     local ah, ai, aj = a.t(), a.g(), ac.CurrentCamera
     local an, ao = ai.peek, {}
@@ -57903,7 +58262,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace"))), a.ds()
+    local aa, ab, ac = (__S.RunService), (__S.Workspace), a.ds()
     a.dr()
     local ae, af, ag = a.i(), a.t(), a.f()
     local ah, ai, aj, ap, aq, ar = ag.__subscribeToBinding, Color3.fromRGB(80, 170, 255), Enum.Material.Neon, {"Neon", "ForceField", "Glass"}, {HumanoidRootPart = true, HeadCollider = true, BoundingBody = true}, {}
@@ -58763,7 +59122,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Players"))), a.g(), a.ds()
+    local aa, ab, ac, ad = (__S.RunService), (__S.Players), a.g(), a.ds()
     a.dr()
     local af, ag, ah, ai, aj, ak = a.n(), a.c7(), ab.LocalPlayer, ac.peek, {"_dash_cooldown", "_spin_cooldown"}, {Dash = true, Spin = true}
     local function getCooldownsClass()
@@ -58872,7 +59231,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace"))), a.g(), a.ds()
+    local aa, ab, ac, ad = (__S.RunService), (__S.Workspace), a.g(), a.ds()
     a.dr()
     local af, ag, ah, ai, aj = a.cZ(), ac.peek, "_drop", LPH_NO_VIRTUALIZE(function(ai, aj)
       firetouchinterest(ai, aj, 0)
@@ -58963,7 +59322,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("RunService"))), a.cV(), a.ds()
+    local aa, ab, ac = (__S.RunService), a.cV(), a.ds()
     a.dr()
     local ae, af = a.t(), {}
     af.__index = af
@@ -59030,7 +59389,7 @@ do
 end
 do
   local function __modImpl()
-    local aa = (cloneref(game:GetService("InsertService")))
+    local aa = (__S.InsertService)
     local function isDetachable(ab)
       local ac = ab.ClassName
       return ac == "SurfaceAppearance" or ac == "Texture" or ac == "Decal"
@@ -60228,7 +60587,7 @@ do
   local function __modImpl()
     local aa, ab, ac = a.t(), a.g(), a.ds()
     a.dr()
-    local ae, af, ag, ah, ai, aj, ak, al, am = a.n(), a.cZ(), a.c6(), a.c7(), (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("RunService"))), ab.peek, ab.subscribe, LPH_NO_VIRTUALIZE(function(am)
+    local ae, af, ag, ah, ai, aj, ak, al, am = a.n(), a.cZ(), a.c6(), a.c7(), (__S.Workspace), (__S.RunService), ab.peek, ab.subscribe, LPH_NO_VIRTUALIZE(function(am)
       return am:IsA("BasePart") or am:IsA("Decal") or am:IsA("Beam") or am:IsA("ParticleEmitter") or am:IsA("Trail")
     end)
     local an, ao, ap = LPH_NO_VIRTUALIZE(function(an)
@@ -60506,7 +60865,7 @@ do
   local function __modImpl()
     local aa = a.ds()
     a.dr()
-    local ac, ad, ae = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("RunService")))
+    local ac, ad, ae = (__S.Players), (__S.Workspace), (__S.RunService)
     local af, ag, aj, av, aw = ac.LocalPlayer, Color3.fromRGB(255, 255, 255), Vector3.new(0, -12, 0), {"LeftFoot", "RightFoot", "Left Leg", "Right Leg"}, Enum.AdornShading.XRay
     local function glowColor(ax)
       return Color3.new(ax.R * 5, ax.G * 5, ax.B * 5)
@@ -62067,6 +62426,7 @@ do
               ZIndex = 2
             }, {UIScale = az("UIScale", {Scale = a1})}),
             RarityBadge = az("Frame", {
+              Visible = false,
               BackgroundColor3 = aR,
               BackgroundTransparency = 0.78,
               BorderSizePixel = 0,
@@ -62093,6 +62453,7 @@ do
               })
             }),
             EquippedBadge = aN and az("Frame", {
+              Visible = false,
               BackgroundColor3 = aR,
               BackgroundTransparency = 0.2,
               BorderSizePixel = 0,
@@ -62340,6 +62701,7 @@ do
               Padding = UDim.new(0, 2)
             }),
             Type = az("TextLabel", {
+              Visible = false,
               BackgroundTransparency = 1,
               BorderSizePixel = 0,
               FontFace = ae.Get("font", "semi_bold"),
@@ -62572,7 +62934,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, aj = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("UserInputService"))), {}
+    local aa, ab, aj = (__S.RunService), (__S.UserInputService), {}
     aj.__index = aj
     function aj.new()
       return (setmetatable({
@@ -62761,7 +63123,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac = (cloneref(game:GetService("Players"))), a.df(), a.dj()
+    local aa, ab, ac = (__S.Players), a.df(), a.dj()
     a.di()
     local ae, af, ah = "XocoWrapScroll", {Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right}, {_viewModels = nil}
     local function getViewModelsFolder()
@@ -64521,7 +64883,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = (cloneref(game:GetService("Players"))), (cloneref(game:GetService("CoreGui"))), (cloneref(game:GetService("Workspace"))), a.t()
+    local aa, ab, ac, ad = (__S.Players), (__S.CoreGui), (__S.Workspace), a.t()
     local ae, af, ag, ah = aa.LocalPlayer, {}, LPH_NO_VIRTUALIZE(function(ag)
       return (string.gsub(ag, "([^%w])", "%%%1"))
     end), LPH_NO_VIRTUALIZE(function(ah)
@@ -64763,7 +65125,7 @@ local function cleanInput(aj)
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.ds()
+    local aa, ab = (__S.Players), a.ds()
     a.dr()
     local ad, ae = a.fS(), aa.LocalPlayer
     local af, ag, ah, ai = ae.Name, ae.DisplayName, tostring(ae.UserId), {}
@@ -64893,7 +65255,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.ds()
+    local aa, ab = (__S.Players), a.ds()
     a.dr()
     local ad, ae, af, ag, ah = a.t(), a.fS(), aa.LocalPlayer, {
       "Shadow", "Crimson", "Frost", "Silent", "Rapid", "Toxic", "Golden", "Cyber", "Nova", "Iron",
@@ -65033,7 +65395,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("Players"))), a.ds()
+    local aa, ab = (__S.Players), a.ds()
     a.dr()
     local ad, ae, af, ag, ah, ai = a.t(), a.g(), a.c9(), a.dc(), a.da(), a.cV()
     local aj, ak, al, am, an, ao, ap, aq, ar, as, at, au = ae.peek, ae.subscribe, aa.LocalPlayer, "StatisticDuelsWinStreak", "Level", "WeaponKeys", "CustomLeaderstats", "Win Streak", "Level", "None", {
@@ -65860,7 +66222,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Players"))), a.g(), a.t(), a.ds()
+    local aa, ab, ac, ad, ae = (__S.RunService), (__S.Players), a.g(), a.t(), a.ds()
     a.dr()
     local ag, ah, ai, aj, ak, aq = a.dp(), a.O(), a.cu(), ac.peek, ab.LocalPlayer, {}
     aq.__index = aq
@@ -65963,7 +66325,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab = (cloneref(game:GetService("RunService"))), a.ds()
+    local aa, ab = (__S.RunService), a.ds()
     a.dr()
     local ad = a.t()
     a.l()
@@ -66173,7 +66535,7 @@ do
     local aa, ab = a.t(), a.ds()
     a.dr()
     local ad, ae, af, ag = a.g(), a.i(), a.h(), a.a_()
-    local ah, ai, aj, ak, al, am, an, ao = ad.peek, ad.subscribe, cloneref(game:GetService("Players")), cloneref(game:GetService("RunService")), cloneref(game:GetService("Workspace")), game:GetService("HttpService"), Enum.HumanoidRigType.R15, CFrame.identity
+    local ah, ai, aj, ak, al, am, an, ao = ad.peek, ad.subscribe, __S.Players, __S.RunService, __S.Workspace, __S.HttpService, Enum.HumanoidRigType.R15, CFrame.identity
     local function characterCreate(ap, aq, ar)
       local as = string.format("%s/%s.json", tostring(ap._basePath), tostring(ar))
       if isfile(as) then return nil, "A character with that name already exists." end
@@ -66648,7 +67010,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Workspace"))), (cloneref(game:GetService("UserInputService"))), a.f(), a.g(), a.ds(), a.i(), a.S()
+    local aa, ab, ac, ad, ae, af, ag, ah = (__S.RunService), (__S.Workspace), (__S.UserInputService), a.f(), a.g(), a.ds(), a.i(), a.S()
     a.dr()
     local aj, ak, al, am, an, ar, as, at, au, aw, ax = a.cw(), a.e3(), ae.peek, ad.__subscribeToBinding, {
       "Legitbot Target", "Ragebot Target", "Gun Muzzle", "Mouse Cursor", "Screen Center"
@@ -67065,7 +67427,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar = (cloneref(game:GetService("RunService"))), (cloneref(game:GetService("Players"))), (cloneref(game:GetService("UserInputService"))), a.f(), a.g(), a.e(), a.T(), a.S(), a.U(), a.bU(), a.H(), a.v(), a.ad(), a.ae(), a.bS(), a.cw(), a.e3(), a.f2()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar = (__S.RunService), (__S.Players), (__S.UserInputService), a.f(), a.g(), a.e(), a.T(), a.S(), a.U(), a.bU(), a.H(), a.v(), a.ad(), a.ae(), a.bS(), a.cw(), a.e3(), a.f2()
     local as, at, au, av, aw, ax, ay, az, aA, aB, aC, aD = ad.createElement, ad.createBinding, ad.useBinding, ad.useRef, ad.useEffect, ad.useCallback, af.useAtom, ag.useSpring, ae.peek, math.random, math.sin, math.max
     local a4, a7, a8, a9 = {0, 0.5, 1}, UDim2.new(0.5, 0, 0.5, 0), Color3.new(0, 0, 0), Color3.new(1, 1, 1)
     local function configure(b)
@@ -67734,7 +68096,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag = (cloneref(game:GetService("HttpService"))), "http://127.0.0.1:26538", "limerence", "xoco/cache/ytmusic_token.txt", nil, false, false
+    local aa, ab, ac, ad, ae, af, ag = (__S.HttpService), "http://127.0.0.1:26538", "limerence", "xoco/cache/ytmusic_token.txt", nil, false, false
     local function loadToken()
       if af then return end
       af = true
@@ -67822,7 +68184,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am = (cloneref(game:GetService("HttpService"))), "https://accounts.spotify.com", "https://api.spotify.com/v1", "http://127.0.0.1:8888/callback", "user-read-playback-state", "xoco/cache/spotify_auth.json", nil, nil, nil, nil, 0, 0, false
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am = (__S.HttpService), "https://accounts.spotify.com", "https://api.spotify.com/v1", "http://127.0.0.1:8888/callback", "user-read-playback-state", "xoco/cache/spotify_auth.json", nil, nil, nil, nil, 0, 0, false
     local function decode(an)
       if type(an) ~= "string" or an == "" then return nil end
       local ao, ap = pcall(function()
@@ -68017,7 +68379,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, af, ag, ah, ai = (cloneref(game:GetService("HttpService"))), "https://lrclib.net/api", {
+    local aa, ab, af, ag, ah, ai = (__S.HttpService), "https://lrclib.net/api", {
       "official", "video", "audio", "lyric", "lyrics", "visualizer", "visualiser", "remaster",
       "remastered", "live", "explicit", "clean version", "hd", "hq", "4k", "mv", "archive",
       "full album", "color coded", "colour coded", "music video", "lyric video", "extended",
@@ -68413,7 +68775,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an = (cloneref(game:GetService("RunService"))), a.f(), a.e(), a.T(), a.S(), a.H(), a.v(), a.ad(), a.ae(), a.E(), a.as(), a.bS(), a._(), a.U()
+    local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an = (__S.RunService), a.f(), a.e(), a.T(), a.S(), a.H(), a.v(), a.ad(), a.ae(), a.E(), a.as(), a.bS(), a._(), a.U()
     local ao, ap, aq, ar, as, at, au, av, aw, ax, ay = ab.createElement, ab.createBinding, ab.joinBindings, ab.useEffect, ab.useMemo, ab.useRef, ab.useState, ab.useCallback, ac.useAtom, ad.useSpring, af.colors.hud
     local aQ, aR, aS, aT = {tension = 480, friction = 22, precision = 0.01}, LPH_NO_VIRTUALIZE(function(aR)
       if aR < 0 then aR = 0 end
@@ -69351,6 +69713,358 @@ do
 end
 do
   local function __modImpl()
+    local Workspace, HttpService, Players = __S.Workspace, __S.HttpService, __S.Players
+    local lp = Players.LocalPlayer
+    local W = {}
+    local DIR = "xoco/inwall"
+    local MEM, LOG = DIR .. "/memory.json", DIR .. "/trainer.log"
+    local mem, dirty, logBuf = {}, false, {}
+    local lastKey, lastShotAt, lastTarget = nil, 0, nil
+    local sticky = {}
+    local cache = {at = 0, pos = nil, res = nil}
+    local function fsOk()
+      return type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function" and type(makefolder) == "function" and type(isfolder) == "function"
+    end
+    local function ensureDir()
+      if not fsOk() then return false end
+      pcall(function()
+        if not isfolder("xoco") then makefolder("xoco") end
+        if not isfolder(DIR) then makefolder(DIR) end
+      end)
+      return true
+    end
+    local function load()
+      if not ensureDir() then return end
+      pcall(function()
+        if isfile(MEM) then
+          local d = HttpService:JSONDecode(readfile(MEM))
+          if type(d) == "table" then mem = d end
+        end
+      end)
+    end
+    local function save()
+      if not dirty or not ensureDir() then return end
+      dirty = false
+      pcall(writefile, MEM, HttpService:JSONEncode(mem))
+    end
+    local function flushLog()
+      if #logBuf == 0 or not ensureDir() then return end
+      local text = table.concat(logBuf, "\n") .. "\n"
+      table.clear(logBuf)
+      pcall(function()
+        if type(appendfile) == "function" then
+          appendfile(LOG, text)
+        else
+          local old = isfile(LOG) and readfile(LOG) or ""
+          if #old > 200000 then old = string.sub(old, -100000) end
+          writefile(LOG, old .. text)
+        end
+      end)
+    end
+    local function log(ev, key, extra)
+      local RC = getgenv().__xoco_rage
+      if not (RC and RC.wallTrainer) then return end
+      logBuf[#logBuf + 1] = string.format("%.2f|%s|%s|%s", os.clock(), ev, tostring(key), tostring(extra or ""))
+      if #logBuf >= 40 then flushLog() end
+    end
+    local function entry(key)
+      local e = mem[key]
+      if not e then
+        e = {s = 0, h = 0, k = 0, d = 0, t = 0}
+        mem[key] = e
+      end
+      return e
+    end
+    local function keyOf(part, pos)
+      return string.format("%s:%d:%d:%d", part.Name, math.floor(pos.X / 2), math.floor(pos.Y / 2), math.floor(pos.Z / 2))
+    end
+    local function learnScore(key)
+      local e = mem[key]
+      if not e then return 0 end
+      local shots = e.s + 2
+      local rate = (e.h + 1) / shots
+      local deathRate = e.d / (e.s + e.d + 1)
+      return rate * 45 + e.k * 6 - deathRate * 80
+    end
+    function W.noteShot(key)
+      lastKey, lastShotAt = key, os.clock()
+      local RC = getgenv().__xoco_rage
+      if RC and RC.wallLearn and key then
+        local e = entry(key)
+        e.s += 1
+        e.t = os.time()
+        dirty = true
+      end
+      log("shot", key)
+    end
+    local function credit(field, ev)
+      if not lastKey or os.clock() - lastShotAt > 2 then return end
+      local RC = getgenv().__xoco_rage
+      if RC and RC.wallLearn then
+        local e = entry(lastKey)
+        e[field] += 1
+        dirty = true
+      end
+      log(ev, lastKey)
+    end
+    function W.export()
+      local ok, str = pcall(HttpService.JSONEncode, HttpService, mem)
+      if ok and type(setclipboard) == "function" then pcall(setclipboard, str) end
+      return ok and #str or 0
+    end
+    function W.clear()
+      mem = {}
+      dirty = true
+      table.clear(sticky)
+      save()
+      if ensureDir() then pcall(writefile, LOG, "") end
+    end
+    function W.count()
+      local n = 0
+      for _ in pairs(mem) do n += 1 end
+      return n
+    end
+    local function lineClear(from, to, rp, ignoreChar)
+      local dir = to - from
+      local hit = Workspace:Raycast(from, dir, rp)
+      if not hit then return true end
+      if ignoreChar and hit.Instance:IsDescendantOf(ignoreChar) then return true end
+      return (hit.Position - to).Magnitude < 1.2
+    end
+    function W.pick(P, info)
+      local RC = getgenv().__xoco_rage or {}
+      local now = os.clock()
+      local range = RC.wallRange or 16
+      if cache.res and cache.pos and now - cache.at < 0.12 and (cache.pos - P).Magnitude < 2.5 then return cache.res[1], cache.res[2], cache.res[3] end
+      local charFilter = {}
+      if lp.Character then charFilter[#charFilter + 1] = lp.Character end
+      if info and info.char then charFilter[#charFilter + 1] = info.char end
+      local cam = Workspace.CurrentCamera
+      if cam then charFilter[#charFilter + 1] = cam end
+      for _, pl in ipairs(Players:GetPlayers()) do
+        if pl.Character then charFilter[#charFilter + 1] = pl.Character end
+      end
+      local op = OverlapParams.new()
+      op.FilterType = Enum.RaycastFilterType.Exclude
+      op.FilterDescendantsInstances = charFilter
+      op.MaxParts = 220
+      local rp = RaycastParams.new()
+      rp.FilterType = Enum.RaycastFilterType.Exclude
+      rp.IgnoreWater = true
+      rp.FilterDescendantsInstances = charFilter
+      local parts = Workspace:GetPartBoundsInRadius(P, range, op)
+      local minThick = RC.wallMinThick or 1
+      local best, bestScore, bestOrig, bestKey
+      local stick = sticky[lastTarget or "t"]
+      for _, part in ipairs(parts) do
+        if part:IsA("BasePart") and part.CanCollide and part.Transparency < 1 and not part:IsA("Terrain") and part.Anchored then
+          local size = part.Size
+          local sx, sy, sz = size.X, size.Y, size.Z
+          local thick, axis = sx, 1
+          if sy < thick then thick, axis = sy, 2 end
+          if sz < thick then thick, axis = sz, 3 end
+          if thick >= minThick and size.Magnitude < 600 then
+            local lp0 = part.CFrame:PointToObjectSpace(P)
+            local half = size * 0.5
+            local d = math.min(thick * 0.5, 0.9)
+            local sl = Vector3.new(
+              math.clamp(lp0.X, -half.X + 0.3, half.X - 0.3),
+              math.clamp(lp0.Y, -half.Y + 0.3, half.Y - 0.3),
+              math.clamp(lp0.Z, -half.Z + 0.3, half.Z - 0.3)
+            )
+            local comps = {sl.X, sl.Y, sl.Z}
+            local hv = {half.X, half.Y, half.Z}
+            local lv = {lp0.X, lp0.Y, lp0.Z}
+            local sign = lv[axis] >= 0 and 1 or -1
+            comps[axis] = sign * math.max(hv[axis] - d, 0)
+            local spot = part.CFrame:PointToWorldSpace(Vector3.new(comps[1], comps[2], comps[3]))
+            local nrm = {Vector3.xAxis, Vector3.yAxis, Vector3.zAxis}
+            local n = part.CFrame:VectorToWorldSpace(nrm[axis] * sign)
+            local origin = spot + n * (d + 0.2)
+            local dist = (spot - P).Magnitude
+            if dist <= range + 4 then
+              local ok = lineClear(origin, P, rp, info and info.char)
+              if ok then
+                local key = keyOf(part, spot)
+                local score = 100 - dist * 1.1 + learnScore(key)
+                if RC.wallPreferWalls ~= false and axis ~= 2 then score += 6 end
+                if axis == 2 and sign < 0 then score -= 8 end
+                if stick and stick.key == key then score += 10 end
+                if not bestScore or score > bestScore then
+                  best, bestScore, bestOrig, bestKey = spot, score, origin, key
+                end
+              end
+            end
+          end
+        end
+      end
+      cache.at, cache.pos = now, P
+      if best then
+        sticky[lastTarget or "t"] = {key = bestKey, at = now}
+        cache.res = {best, bestOrig, bestKey}
+        return best, bestOrig, bestKey
+      end
+      cache.res = {nil, nil, nil}
+      return nil, nil, nil
+    end
+    function W.setTarget(t)
+      lastTarget = t
+    end
+    local started = false
+    function W.start()
+      if started then return end
+      started = true
+      load()
+      local ok, fl = pcall(a.c7)
+      if ok and fl then
+        if fl.hitDealt then fl.hitDealt:Connect(function() credit("h", "hit") end) end
+        if fl.killedPlayer then fl.killedPlayer:Connect(function() credit("k", "kill") end) end
+      end
+      local ok2, ps = pcall(a.cZ)
+      if ok2 and ps and ps.alive then
+        local g = a.g()
+        g.subscribe(ps.alive, function(v)
+          if v == false then credit("d", "death") end
+        end)
+      end
+      task.spawn(function()
+        while true do
+          task.wait(5)
+          save()
+          flushLog()
+        end
+      end)
+    end
+    return W
+  end
+  function a.zWall()
+    local aa = a.cache.zWall
+    if not aa then
+      aa = {c = __modImpl()}
+      a.cache.zWall = aa
+    end
+    return aa.c
+  end
+end
+do
+  local function __modImpl()
+    local RC = {
+      mode = "Above", height = 10, autoHeight = true, shieldSide = true,
+      leadMode = "Auto", lead = 0.06,
+      orbitRadius = 6, orbitSpeed = 120, orbitHeight = 6, orbitRandom = 0, orbitSpiral = false, orbitDir = "Clockwise",
+      glueOffset = 2, glueSide = "Behind",
+      wallRange = 18, wallAI = true, wallLearn = true, wallTrainer = true, wallMinThick = 1,
+      standOrigin = 1.75, crouchOrigin = 0.25
+    }
+    getgenv().__xoco_rage = RC
+    local M = {}
+    function M.new(link)
+      local groups = {Above = {}, Orbit = {}, Glue = {}, ["In Wall"] = {}}
+      local function norm(v)
+        if type(v) == "table" then
+          local first = v[1]
+          if first == nil then
+            for k, val in pairs(v) do
+              if val == true then first = k break end
+            end
+          end
+          v = first
+        end
+        return v
+      end
+      local function bind(key, field)
+        local v = norm(link:Peek(key))
+        if v ~= nil then RC[field] = v end
+        local el = link:Get(key)
+        if el and el.OnChange then
+          el:OnChange(function(nv)
+            nv = norm(nv)
+            if nv ~= nil then RC[field] = nv end
+          end)
+        end
+      end
+      local function reg(key, field, grp)
+        bind(key, field)
+        local el = link:Get(key)
+        if el and grp then
+          for _, g in ipairs(type(grp) == "table" and grp or {grp}) do
+            table.insert(groups[g], el)
+          end
+        end
+      end
+      link:Dropdown("mode", "Movement Mode", {"Above", "Orbit", "Glue", "In Wall"}, "Above"):SetTip({
+        title = "Movement Mode",
+        body = "Above hovers over the target. Orbit circles them. Glue sticks to them. In Wall hides you inside the nearest wall."
+      })
+      bind("mode", "mode")
+      link:Slider("height", "Above Height", 10, 2, 25, 0.5, nil, "st"):SetTip({title = "Height", body = "How far above the target's head you sit."})
+      reg("height", "height", {"Above"})
+      link:Toggle("autoHeight", "Above Auto Height", true):SetTip({title = "Auto Height", body = "Drops lower automatically when there is a roof above the target."})
+      reg("autoHeight", "autoHeight", {"Above", "Orbit"})
+      link:Toggle("shieldSide", "Above Shield Side", true):SetTip({title = "Shield Side", body = "Moves to the side opposite a Riot Shield when the target holds one."})
+      reg("shieldSide", "shieldSide", {"Above"})
+      link:Slider("orbitRadius", "Orbit Radius", 6, 1, 20, 0.5, nil, "st"):SetTip({title = "Radius", body = "Orbit radius around the target."})
+      reg("orbitRadius", "orbitRadius", {"Orbit"})
+      link:Slider("orbitHeight", "Orbit Height", 6, -5, 25, 0.5, nil, "st"):SetTip({title = "Orbit Height", body = "Height of the orbit above the target's head."})
+      reg("orbitHeight", "orbitHeight", {"Orbit"})
+      link:Slider("orbitSpeed", "Orbit Speed", 120, 30, 360, 5, nil, "dps"):SetTip({title = "Orbit Speed", body = "Degrees per second."})
+      reg("orbitSpeed", "orbitSpeed", {"Orbit"})
+      link:Slider("orbitRandom", "Orbit Randomize", 0, 0, 6, 0.1, nil, "st"):SetTip({title = "Randomize", body = "Adds random jitter to the orbit radius."})
+      reg("orbitRandom", "orbitRandom", {"Orbit"})
+      link:Dropdown("orbitDir", "Orbit Direction", {"Clockwise", "Counter Clockwise", "Random"}, "Clockwise"):SetTip({title = "Direction", body = "Which way you circle. Random flips direction over time."})
+      reg("orbitDir", "orbitDir", {"Orbit"})
+      link:Toggle("orbitSpiral", "Orbit Spiral", false):SetTip({title = "Spiral", body = "Pulses the radius in and out while orbiting."})
+      reg("orbitSpiral", "orbitSpiral", {"Orbit"})
+      link:Slider("glueOffset", "Glue Offset", 2, 0, 8, 0.25, nil, "st"):SetTip({title = "Glue Offset", body = "Distance from the target while glued."})
+      reg("glueOffset", "glueOffset", {"Glue"})
+      link:Dropdown("glueSide", "Glue Side", {"Behind", "Above", "Below"}, "Behind"):SetTip({title = "Glue Side", body = "Which side of the target you stick to."})
+      reg("glueSide", "glueSide", {"Glue"})
+      a.zWall().start()
+      link:Dropdown("leadMode", "Prediction", {"Auto", "Manual"}, "Auto"):SetTip({title = "Prediction", body = "Auto leads moving targets using your ping. Manual uses the slider."})
+      bind("leadMode", "leadMode")
+      link:Slider("lead", "Manual Lead", 0.06, 0, 0.3, 0.01, nil, "s"):SetTip({title = "Manual Lead", body = "Seconds of target movement to lead when Prediction is Manual."})
+      bind("lead", "lead")
+      link:Slider("standOrigin", "Stand Origin", 1.75, 0, 3, 0.05, nil, "st"):SetTip({title = "Stand Origin", body = "Shot origin height above your position while standing."})
+      bind("standOrigin", "standOrigin")
+      link:Slider("crouchOrigin", "Crouch Origin", 0.25, 0, 3, 0.05, nil, "st"):SetTip({title = "Crouch Origin", body = "Shot origin height above your position while crouching."})
+      bind("crouchOrigin", "crouchOrigin")
+      local function refresh()
+        for mode, list in pairs(groups) do
+          for _, el in ipairs(list) do
+            local show = mode == RC.mode
+            for m2, l2 in pairs(groups) do
+              if m2 ~= RC.mode then
+                for _, e2 in ipairs(l2) do
+                  if e2 == el then show = show or false end
+                end
+              end
+            end
+            if el.SetVisible then pcall(el.SetVisible, el, show) end
+          end
+        end
+        local active = {}
+        for _, el in ipairs(groups[RC.mode] or {}) do active[el] = true end
+        for _, list in pairs(groups) do
+          for _, el in ipairs(list) do
+            if el.SetVisible then pcall(el.SetVisible, el, active[el] == true) end
+          end
+        end
+      end
+      return {Destroy = function() end}
+    end
+    return M
+  end
+  function a.zRage()
+    local aa = a.cache.zRage
+    if not aa then
+      aa = {c = __modImpl()}
+      a.cache.zRage = aa
+    end
+    return aa.c
+  end
+end
+do
+  local function __modImpl()
     local aa, ab, ac, ad, ae, af, ag, ah, ai, aj, ak, al, am, an, ao, ap, aq, ar, as, at, au, av, aw, ax, ay, az, aA, aB, aC, aD, aE, aF, aG, aH, aI, aJ, aK, aL, aM, aN, aO, aP, aQ, aR, aS, aT, aU, aV, aW, aX, aY, aZ, a_, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, b, ba, bb, bc, bd, be, bf, bg, bh, bi, bj, bk, bl, bm, bn, bo = a.dr(), a.a(), a.dp(), a.cY(), a.dT(), a.dV(), a.d9(), a.eb(), a.ec(), a.dS(), a.ei(), a.ej(), a.bZ(), a.el(), a.em(), a.en(), a.eo(), a.ep(), a.es(), a.eu(), a.ew(), a.eB(), a.eE(), a.eG(), a.eI(), a.eK(), a.eM(), a.eO(), a.eP(), a.eQ(), a.eS(), a.eU(), a.eW(), a.eY(), a.e_(), a.e0(), a.e1(), a.e2(), a.e6(), a.e7(), a.e8(), a.e9(), a.fb(), a.fc(), a.fd(), a.fe(), a.ff(), a.fh(), a.fj(), a.fk(), a.fl(), a.fm(), a.fn(), a.fo(), a.fp(), a.fq(), a.fr(), a.ft(), a.fu(), a.fv(), a.fw(), a.fx(), a.fy(), a.fA(), a.fQ(), a.fR(), a.fT(), a.fU(), a.fV(), a.fW(), a.fY(), a.fZ(), a.f0(), a.f1(), a.f4(), a.ga(), a.e3(), a.c6(), a.g()
     local bp = bo.peek
     return function()
@@ -69369,27 +70083,29 @@ do
       ab.addDestroyer(ac.Destroy)
       aj.Start()
       ab.addDestroyer(aj.Destroy)
-      local bq = aa.Group("ASSISTANCE")
+      local bq = aa.Group("MAIN")
       local br = aa.Tab(bq, "Ragebot", "aim")
       br:UseScope(true)
       local bs = aa.Section(br, "RAGEBOT", 1, "ragebotMain"):Scoped(true)
       aa.Mount(aM, bs)
-      local bt = aa.Section(br, "WEAPON", 2, "ragebot")
+      local brs = aa.Section(br, "RAGE SETTINGS", 2, "rageSettings")
+      aa.Mount(a.zRage(), brs)
+      local brW = aa.Tab(bq, "Weapons", "he_grenade")
+      local bt = aa.Section(brW, "WEAPON MODS", 1, "ragebot")
       aa.Mount(a1, bt)
       aa.Mount(aN, bt)
       aa.Mount(bh, bt)
       aa.Mount(aJ, bt)
       aa.Mount(aK, bt)
-      local bu = aa.Section(br, "OTHER", 2, "other")
-      aa.Mount(a3, bu)
-      local bv = aa.Section(br, "AUTOMATION", 1, "automation")
+      local brA = aa.Tab(bq, "Automation", "refresh")
+      local bv = aa.Section(brA, "AUTOMATION", 1, "automation")
       aa.Mount(aP, bv)
       aa.Mount(aR, bv)
       aa.Mount(aQ, bv)
       aa.Mount(aT, bv)
       aa.Mount(aS, bv)
-      local bw = aa.Tab(bq, "Legitbot", "rifle")
-      local bx, by, bz, bB, bC, bE = aa.ScopedSection(bw, "MAIN", 1, "legitbot"), aa.ScopedSection(bw, "TARGETTING", 1, "targetting"), aa.ScopedSection(bw, "AIM", 1, "aim"), aa.ScopedSection(bw, "TRIGGER", 2, "trigger"), aa.ScopedSection(bw, "BULLET REDIRECTION", 1, "bulletRedirection"), aa.ScopedSection(bw, "VISUALS", 2, "visuals"):Global()
+      local bw = aa.Tab(bq, "Aim", "rifle")
+      local bx, by, bz, bB, bC, bE = aa.ScopedSection(bw, "MAIN", 1, "legitbot"), aa.ScopedSection(bw, "TARGETTING", 1, "targetting"), aa.ScopedSection(bw, "AIM", 1, "aim"), aa.ScopedSection(bw, "TRIGGER", 2, "trigger"), aa.ScopedSection(bw, "SILENT AIM", 1, "bulletRedirection"), aa.ScopedSection(bw, "VISUALS", 2, "visuals"):Global()
       bw:UseScope(true)
       aa.Mount(ai, bE)
       aa.Mount(ah, bE)
@@ -69407,28 +70123,12 @@ do
       local bH = aa.Tab(bG, "Visuals", "terrain")
       local bI = aa.Subtab(bH, "Players", "person")
       local bJ = aa.Section(bI, "PLAYER ESP", 1, "esp")
-      aa.Mount(ae, bJ, {previewLink = bJ})
-      aa.Mount(a7, bJ:WithPrefix("otherPlayers"))
-      aa.Mount(af, bJ)
+      local bJc = aa.Section(bI, "CHAMS", 2, "espChams")
+      aa.Mount(ae, bJ, {previewLink = bJ, chamsLink = bJc})
       local bK = aa.Section(bI, "HIT FEEDBACK", 2, "effects")
-      aa.Mount(ay, bK)
-      aa.Mount(aF, bK)
-      aa.Mount(aA, bK)
-      aa.Mount(ax, bK)
-      aa.Mount(bg, bK)
-      aa.Mount(aw, bK)
-      aa.Mount(az, bK)
       aa.Mount(aB, bK)
-      aa.Mount(aC, bK)
       aa.Mount(aE, bK)
       aa.Mount(aD, bK)
-      local c = aa.Section(bI, "SELF", 2, "selfEsp")
-      aa.Mount(a0, c)
-      aa.Mount(a4, c)
-      aa.Mount(a6, c)
-      aa.Mount(bi, c)
-      aa.Mount(b, c)
-      aa.Mount(a9, c)
       local d = aa.Subtab(bH, "World", "globe")
       local e = aa.Section(d, "AMBIENCE", 1, "worldModulations")
       am.mapSource = al
@@ -69443,6 +70143,10 @@ do
       aa.Mount(aq, g)
       aa.Mount(av, g)
       aa.Mount(aI, g)
+      local j = aa.Section(d, "HUD", 1, "hud")
+      aa.Mount(bl, aa.SettingsHudSection("hud"))
+      aa.Mount(aG, j)
+      aa.Mount(bk, j)
       local h = aa.Section(d, "CAMERA", 2, "camera")
       aa.Mount(a5, h)
       aa.Mount(a8, h)
@@ -69451,27 +70155,25 @@ do
       local i = aa.Section(d, "CROSSHAIR", 2, "crosshair")
       aa.Mount(an, i)
       aa.Mount(bj, i)
-      local j = aa.Section(d, "HUD", 2, "hud")
-      aa.Mount(bl, aa.SettingsHudSection("hud"))
-      aa.Mount(aG, j)
-      aa.Mount(bk, j)
-      local k = aa.Group("OTHER")
-      local l = aa.Tab(k, "Inventory", "karambit")
+      local k = aa.Group("MISC")
+      local l = aa.Tab(k, "Cosmetics", "karambit")
       ba.Attach(l)
-      local m = aa.Tab(k, "Misc", "bolt")
+      local m = aa.Tab(k, "Movement", "bolt")
       local n = aa.Section(m, "MOVEMENT", 1, "movement")
       aa.Mount(aY, n)
       aa.Mount(aZ, n)
       aa.Mount(aU, n)
       aa.Mount(aW, n)
       aa.Mount(aV, n)
+      aa.Mount(a3, n)
       local o = aa.Section(m, "UTILITY", 2, "utility")
       aa.Mount(bf, o)
       aa.Mount(aX, o)
       aa.Mount(a_, o)
       aa.Mount(a2, o)
       aa.Mount(aL, o)
-      local p = aa.Section(m, "SPOOFING", 2, "spoofing")
+      local m2 = aa.Tab(k, "Spoofer", "tag")
+      local p = aa.Section(m2, "SPOOFING", 1, "spoofing")
       aa.Mount(bc, p)
       aa.Mount(bb, p)
       aa.Mount(bd, p)
@@ -69489,7 +70191,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af = a.n(), getreg(), cloneref(game:GetService("LogService")), cloneref(game:GetService("ScriptContext")), clonefunction(debug.info), {"LocalScript3", "MiscellaneousController", "AnalyticsPipeline", "CameraSecurity"}
+    local aa, ab, ac, ad, ae, af = a.n(), getreg(), __S.LogService, __S.ScriptContext, clonefunction(debug.info), {"LocalScript3", "MiscellaneousController", "AnalyticsPipeline", "CameraSecurity"}
     local function isAcCalling()
       for ag = 2, 16 do
         local ah, ai = pcall(ae, ag, "s")
@@ -69696,7 +70398,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad = a.g(), (cloneref(game:GetService("Players"))), a.dp(), a.co()
+    local aa, ab, ac, ad = a.g(), (__S.Players), a.dp(), a.co()
     local ae = aa.peek
     local function resolvePlayer(af)
       if typeof(af) == "Instance" and af.ClassName == "Player" then return af end
