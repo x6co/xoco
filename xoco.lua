@@ -16299,9 +16299,19 @@ do
     end
     local function topBar(av)
       local aw, ax, ay, az, aA, aB, aC, aD = an(au.toolbar), an(au.divider), an(au.searchMuted), an(au.element.textActive), an(ah.searchQuery), an(ah.openTab), as(false)
+      local sbBg, sbStroke, sbStrokeOn = an(au.element.fieldBackground), an(au.element.fieldStroke), an(au.element.fieldStrokeActive)
+      local sbStrokeRef = ar(nil)
       local aE, aF = ar(nil), aq(function(aF)
         ah.searchQuery(aF.Text)
       end, {})
+      local sbFocus = aq(function()
+        local sk = sbStrokeRef.current
+        if sk then sk.Color = sbStrokeOn end
+      end, {sbStrokeOn})
+      local sbBlur = aq(function()
+        local sk = sbStrokeRef.current
+        if sk then sk.Color = sbStroke end
+      end, {sbStroke})
       ao(function()
         if not aB or not aB._useScope then
           aD(false)
@@ -16353,12 +16363,22 @@ do
           ZIndex = 2
         }, {Selector = at(al, {})}) or nil,
         SearchBar = at("Frame", {
-          BackgroundTransparency = 1,
+          BackgroundColor3 = sbBg,
+          BackgroundTransparency = 0.45,
           BorderSizePixel = 0,
-          Size = UDim2.new(1, -250, 1, -26),
-          Position = UDim2.fromOffset(15, 13),
+          Size = UDim2.new(1, -262, 0, 30),
+          Position = UDim2.fromOffset(18, 10),
           ZIndex = 2
         }, {
+          SbCorner = at("UICorner", {CornerRadius = UDim.new(0, 10)}),
+          SbStroke = at("UIStroke", {
+            ref = sbStrokeRef,
+            Color = sbStroke,
+            Transparency = 0.35,
+            Thickness = 1,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+          }),
+          SbPad = at("UIPadding", {PaddingLeft = UDim.new(0, 11), PaddingRight = UDim.new(0, 8)}),
           UIListLayout = at("UIListLayout", {
             VerticalAlignment = Enum.VerticalAlignment.Center,
             HorizontalAlignment = Enum.HorizontalAlignment.Left,
@@ -16390,6 +16410,8 @@ do
             TextXAlignment = Enum.TextXAlignment.Left,
             LayoutOrder = 2,
             [ac.Change.Text] = aF,
+            [ac.Event.Focused] = sbFocus,
+            [ac.Event.FocusLost] = sbBlur,
             ZIndex = 2
           })
         })
@@ -73062,7 +73084,7 @@ do
           NumberSequenceKeypoint.new(1, 1)
         })
       end
-      local NS = 13
+      local NS = 16
       local function stripProfile()
         return NumberSequence.new({
           NumberSequenceKeypoint.new(0, 1),
@@ -73074,7 +73096,7 @@ do
         })
       end
       for i = 1, NPAN do
-        local idx = mkSeg(120, 300)
+        local idx = mkSeg(120, 210)
         local part = aPl[idx]
         part.Material = Enum.Material.SmoothPlastic
         part.Transparency = 1
@@ -73090,8 +73112,8 @@ do
         local haze = Instance.new("ImageLabel")
         haze.BackgroundTransparency = 1
         haze.AnchorPoint = Vector2.new(0.5, 1)
-        haze.Position = UDim2.fromScale(0.5, 0.97)
-        haze.Size = UDim2.fromScale(0.9, 0.8)
+        haze.Position = UDim2.fromScale(0.5, 1.0)
+        haze.Size = UDim2.fromScale(1.4, 1.05)
         haze.Image = "rbxasset://textures/particles/smoke_main.dds"
         haze.ImageTransparency = 0.8
         haze.ScaleType = Enum.ScaleType.Stretch
@@ -73102,22 +73124,24 @@ do
         hgr.Parent = haze
         local strips = {}
         for K = 1, NS do
-          local x = (K - 0.5) / NS + rnd(-0.03, 0.03)
-          local f = Instance.new("Frame")
-          f.BorderSizePixel = 0
-          f.BackgroundColor3 = Color3.new(1, 1, 1)
+          local wide = K <= 5
+          local x = wide and rnd(0.15, 0.85) or ((K - 5.5) / (NS - 5) + rnd(-0.03, 0.03))
+          local f = Instance.new("ImageLabel")
+          f.BackgroundTransparency = 1
+          f.Image = "rbxasset://textures/particles/smoke_main.dds"
+          f.ScaleType = Enum.ScaleType.Stretch
           f.AnchorPoint = Vector2.new(0.5, 1)
-          local h = rnd(0.5, 1.0)
-          local bot = rnd(0.9, 0.98)
+          local h = wide and rnd(0.75, 1.0) or rnd(0.55, 1.0)
+          local bot = rnd(0.92, 0.99)
           f.Position = UDim2.fromScale(x, bot)
-          f.Size = UDim2.fromScale(rnd(0.035, 0.11), h)
-          f.BackgroundTransparency = 0.5
+          f.Size = UDim2.fromScale(wide and rnd(0.4, 0.7) or rnd(0.08, 0.2), h)
+          f.ImageTransparency = 0.5
           f.Parent = sg
           local gr = Instance.new("UIGradient")
           gr.Rotation = 90
           gr.Transparency = stripProfile()
           gr.Parent = f
-          strips[K] = {f = f, gr = gr, x = x, env = math.sin(math.pi * math.clamp(x, 0.02, 0.98)) ^ 0.7, sp = rnd(0.3, 1.4), ph = rnd(0, 6.28), bot = bot}
+          strips[K] = {f = f, gr = gr, x = x, wide = wide, alt = (not wide) and math.random() < 0.2, env = math.sin(math.pi * math.clamp(x, 0.02, 0.98)) ^ 0.5, sp = rnd(0.3, 1.2), ph = rnd(0, 6.28), bot = bot}
         end
         panels[i] = {idx = idx, az = (i / NPAN - 0.5) * math.rad(290), ph = rnd(0, 6.28), haze = haze, hgr = hgr, strips = strips, R = 410 + rnd(-8, 8)}
       end
@@ -73258,29 +73282,38 @@ do
           local recolor = sig ~= panelSig
           if recolor then panelSig = sig end
           local seq = recolor and seqFor(green, teal, violet) or nil
+          local seqAlt, hazeSeq
+          if recolor then
+            seqAlt = seqFor(green:Lerp(Color3.fromRGB(255, 90, 170), 0.7), violet:Lerp(Color3.fromRGB(255, 90, 170), 0.4), violet)
+            hazeSeq = ColorSequence.new({
+              ColorSequenceKeypoint.new(0, violet:Lerp(Color3.fromRGB(20, 40, 150), 0.6)),
+              ColorSequenceKeypoint.new(0.5, teal:Lerp(Color3.fromRGB(25, 70, 170), 0.55)),
+              ColorSequenceKeypoint.new(1, green:Lerp(teal, 0.5))
+            })
+          end
           for i, pn in ipairs(panels) do
             local az = pn.az
             local R = pn.R + math.sin(az * 3 + t * 0.12) * 18
             local sway = math.sin(az * 2.2 + t * 0.22) * 40 + math.sin(az * 5.1 - t * 0.31) * 16
             local side = Vector3.new(math.cos(az), 0, math.sin(az))
-            local yb = 232 + math.sin(az * 2.1 + t * 0.15) * 26 + math.sin(az * 5 - t * 0.3) * 14
+            local yb = 175 + math.sin(az * 2.1 + t * 0.15) * 34 + math.sin(az * 5 - t * 0.3) * 16
             local pos = C + Vector3.new(math.sin(az) * R, 0, -math.cos(az) * R) + side * sway + Vector3.new(0, yb, 0)
             local yaw = math.cos(az * 2.2 + t * 0.22) * 0.18
             aCl[pn.idx] = CFrame.lookAt(pos, Vector3.new(C.X, pos.Y, C.Z)) * CFrame.Angles(0, yaw, 0)
             if (i + frameN) % 2 == 0 then
               local wave = 0.5 + 0.5 * math.sin(pn.az * 3.5 - travel * 2.2)
-              local bright = 0.25 + 0.75 * wave
-              pn.haze.ImageTransparency = 0.9 - 0.2 * bright
+              local bright = 0.3 + 0.7 * wave
+              pn.haze.ImageTransparency = 0.8 - 0.22 * bright
               for _, st in ipairs(pn.strips) do
                 local fl = 0.5 + 0.5 * math.noise(t * st.sp, st.ph * 7, i * 0.3)
-                local a1 = st.env * (0.15 + 0.85 * fl) * bright
-                st.f.BackgroundTransparency = 1 - 0.85 * math.clamp(a1, 0, 1)
+                local a1 = st.env * (0.2 + 0.8 * fl) * bright
+                st.f.ImageTransparency = st.wide and (1 - 0.42 * math.clamp(a1, 0, 1)) or (1 - 0.8 * math.clamp(a1, 0, 1))
                 st.f.Position = UDim2.fromScale(st.x + math.sin(t * 0.25 * st.sp + st.ph) * 0.025, st.bot + math.sin(t * 0.4 + st.ph) * 0.015)
               end
             end
             if seq then
-              pn.hgr.Color = seq
-              for _, st in ipairs(pn.strips) do st.gr.Color = seq end
+              pn.hgr.Color = hazeSeq
+              for _, st in ipairs(pn.strips) do st.gr.Color = st.alt and seqAlt or seq end
             end
           end
           pcall(Workspace.BulkMoveTo, Workspace, aPl, aCl, Enum.BulkMoveMode.FireCFrameChanged)
