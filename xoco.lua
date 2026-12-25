@@ -3173,7 +3173,44 @@ do
       end
       if s then writefile("xoco/cache/revisions.json", m:JSONEncode(r)) end
     end)
+    local function swordB64(str)
+      local ok, out = pcall(function()
+        if crypt and crypt.base64decode then return crypt.base64decode(str) end
+        if crypt and crypt.base64 and crypt.base64.decode then return crypt.base64.decode(str) end
+        if base64_decode then return base64_decode(str) end
+        if base64 and base64.decode then return base64.decode(str) end
+        error("nodec")
+      end)
+      if ok and out then return out end
+      local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+      local map = {}
+      for i = 1, 64 do map[chars:sub(i, i)] = i - 1 end
+      local res, buf, bits = {}, 0, 0
+      for ch in str:gmatch("[A-Za-z0-9+/]") do
+        buf = buf * 64 + map[ch]
+        bits = bits + 6
+        if bits >= 8 then
+          bits = bits - 8
+          local byte = math.floor(buf / 2 ^ bits)
+          buf = buf - byte * 2 ^ bits
+          res[#res + 1] = string.char(byte)
+        end
+      end
+      return table.concat(res)
+    end
+    local function writeSword()
+      pcall(function()
+        for _, d in ipairs({"xoco", "xoco/assets", "xoco/assets/fonts", "xoco/cache"}) do
+          if not isfolder(d) then makefolder(d) end
+        end
+        if isfile("xoco/cache/sword.v1") then return end
+        writefile("xoco/assets/fonts/logov2.png", swordB64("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"))
+        writefile("xoco/assets/fonts/logo_small.png", swordB64("iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAABmJLR0QA/wD/AP+gvaeTAAADXklEQVR4nO3dv4sUZxyA8XeSuxhNEQiCoIiFjYWSIgQxRaw9ECvrWPmjUbAwRRoR/wRLq0AgOTERxP/ARtFGsRYSgqgo/mg89HwsnIXhdHZnZ2fm3Xff51PPzXznnu/swXG3G4IkSZIkSZIkSZIkSZIkSZIkSUpVEXsAfQrYGUJYCSEsF0VxKfY86hnwJfADcB64A7znoxOxZ1NPgK3AUeB34Dmftyv2nOoYsALcBtZroo/cG2KepSEuoo+AQyGEv0MImxocfmOAkTQU4BDwZsJTX/Vz7JnVkRbxXwDLsedWB1rEB/gz9tzqQMv4AL/Enl0zmiH+OrAt9vyawZj4j4FjwMsxC3Ar9vyaAXAYWKuJv7c85lhN/DVgJfY9qKUxT/4TYF95zB7gUU38I7HvQS0ZP2PGz5jxM2b8jBk/Y8bPmPEzZvyMGT9jxs+Y8TNm/IwZP2PGz5jxM2b8jBk/Y8bPmPEzZvyMGT9jxs+Y8TNm/IwZPyHAli7fIMn4iQHOlt/83zo4l/FTAnwN/F+J0HoJjJ+gytNfNfUSGD9Bn3n6Wy2B8RMFnKmJP3KuwTnq4r8Fvi+P2Vv+v77x5wmwC3g4YQlqXwkavC3LahnfJ39etV2CKd6T563x59y0SwAcqHlblibWgMNx71ifmGYJgGXgn5bxffLnVc9LYPwU9LQExk9Jx0tg/BR1tATGT9mMS2D8RdByCYy/SKZcgq+AA7FnVsdm/bWxEgQsAZeBH4NLkJfys/X+KKO+APYHlyAPG+KPuAQ5KF/2V2uiXq4c5xIsmponf+TKxk/WcgkWyLTxK1/nEqSubfzK17sEqZo1fuU8LkFquopfOZ9LkIqu41fOuxv4b8ISnOz+jtRYX/Er5697JXgC/Aps6e5uNJW+41euU10Cw8cCHAT+Au4DN8f89c4qsNTxtXcDp4HNXZ5XDQEXa2K/7uvJ15wATtXEH3ll/AUFbAaeTVgAgKtdv+xrvC8Gus7+EMJ3DY7bWhTFuwHmUWmoBfim4XHf9jyHNhhqAe6HEGhw3IMBZlEMwPUJP//fAz/FnlM9AXYA/45ZgAuxZ1TPgO3ANWC9Ev4pcDz2bLkqYlwU2BFC2BdCeBVCuFsUxVqMOSRJkiRJkiRJkiRJkiRJkiRJkqRkfQBPpe+RPql80gAAAABJRU5ErkJggg=="))
+        writefile("xoco/cache/sword.v1", "1")
+      end)
+    end
     function n.new()
+      writeSword()
       local r = p()
       q(r)
       local s = 0
@@ -41904,11 +41941,7 @@ do
       a1._offset = a2.offset
       a1._targetSource = a2.targetSource
       a1._activeNeedsBoxLayout = a7
-      a_:StateColors("Color Profile", {
-        states = am.GetEditorStates(),
-        selectedState = am.selectedState,
-        getToggle = am.GetOverrideToggle
-      })
+      pcall(am.selectedState, "base")
       local a8 = a_:Raw():AddElement("Toggle", "Override Default", false)
       a8:SetBindable(false)
       a8._displaySelection = am.selectedState
@@ -56378,6 +56411,9 @@ do
         if not ar(bb.alive) then continue end
         if ar(bb.isInvincible) then continue end
         local bc = bb:GetPlayer()
+        aU._skipUntil = aU._skipUntil or {}
+        local su = aU._skipUntil[bc]
+        if su and os.clock() < su and not a7 then continue end
         if a7 then
           if bc ~= a7 then continue end
         else
@@ -56413,12 +56449,25 @@ do
           a4 = bf
         end
       end
-      if a_ then return a_, a0, nil end
+      if a_ then
+        local pl = a_:GetPlayer()
+        local hpNow = a_.health and ar(a_.health) or 0
+        if aU._rotPlayer ~= pl then
+          aU._rotPlayer, aU._rotSince, aU._rotHp = pl, os.clock(), hpNow
+        elseif hpNow < (aU._rotHp or hpNow) then
+          aU._rotSince, aU._rotHp = os.clock(), hpNow
+        elseif os.clock() - aU._rotSince > 2.5 then
+          aU._skipUntil[pl] = os.clock() + 3
+          aU._rotPlayer = nil
+        end
+        return a_, a0, nil
+      end
       if a4 and os.clock() - aU._lastManipFail >= 0.1 then
         local ba = aq.solveShotOrigin(aZ, a4.Position)
         if ba then return a3, a4, ba end
         aU._lastManipFail = os.clock()
       end
+      if a4 then return a3, a4, nil end
       return nil, nil, nil
     end
     function aT._queueShot(aU, aV, aW, aX, aY, aZ, a_)
@@ -56721,7 +56770,7 @@ do
               end
             end
             local height = 10
-            do
+            pcall(function()
               local rp = RaycastParams.new()
               rp.FilterType = Enum.RaycastFilterType.Exclude
               rp.IgnoreWater = true
@@ -56740,7 +56789,7 @@ do
                 left = left - used
                 if left <= 0 then break end
               end
-            end
+            end)
             local p2
             if count then
               p2 = (CFrame.new(P) * a9.CFrame.Rotation * CFrame.new(0, 0, count * 1.5)).Position + Vector3.new(0, height, 0)
