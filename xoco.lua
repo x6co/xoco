@@ -71625,7 +71625,7 @@ do
   local function __modImpl()
     local RunService, Workspace = __S.RunService, __S.Workspace
     local M = {}
-    local EFFECTS = {"Snowflakes", "Rain", "Blossom", "Aurora"}
+    local EFFECTS = {"Snowflakes", "Rain", "Blossom", "Autumn", "Butterflies", "Aurora"}
     local function rnd(a, b) return a + math.random() * (b - a) end
     local function frame(parent, props)
       local f = Instance.new("Frame")
@@ -71675,7 +71675,7 @@ do
       p.Parent = folder
       return p
     end
-    local BX, HU, HD = 42, 32, 38
+    local BX, HU, HD = 42, 80, 38
     local function wrapBox(p, C)
       local dx, dy, dz = p.X - C.X, p.Y - C.Y, p.Z - C.Z
       if dx > BX then dx -= 2 * BX elseif dx < -BX then dx += 2 * BX end
@@ -71711,7 +71711,8 @@ do
       Color3.fromRGB(255, 150, 185), Color3.fromRGB(255, 182, 205), Color3.fromRGB(250, 128, 168),
       Color3.fromRGB(255, 205, 220), Color3.fromRGB(240, 112, 156), Color3.fromRGB(255, 226, 234)
     }
-    local function buildFalling(folder, kind)
+    local function buildFalling(folder, kind, dens)
+      dens = dens or 1
       local C0 = Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position or Vector3.zero
       local items, plist, clist, nParts = {}, {}, {}, 0
       local function reg(p)
@@ -71720,86 +71721,175 @@ do
         clist[nParts] = p.CFrame
         return nParts
       end
-      local splashRings, splashI, burst, burstPart = {}, 0, nil, nil
+      local splashRings, splashI, burst, mist, burstPart = {}, 0, nil, nil, nil
+      local snowPuff, snowMist, puffPart = nil, nil, nil
+      local function makeRing(parent)
+        local ring = newPart(folder, BLOCK, Vector3.new(0.2, 0.01, 0.2), Color3.fromRGB(205, 225, 245), NEON, 1)
+        ring.CFrame = CFrame.new(0, -1e5, 0)
+        local ok = pcall(function()
+          local sg = Instance.new("SurfaceGui")
+          sg.Face = Enum.NormalId.Top
+          sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+          sg.PixelsPerStud = 120
+          sg.LightInfluence = 0
+          sg.Brightness = 2
+          sg.Parent = ring
+          local f = Instance.new("Frame")
+          f.BackgroundTransparency = 1
+          f.BorderSizePixel = 0
+          f.AnchorPoint = Vector2.new(0.5, 0.5)
+          f.Position = UDim2.fromScale(0.5, 0.5)
+          f.Size = UDim2.fromScale(0.96, 0.96)
+          f.Parent = sg
+          local c = Instance.new("UICorner")
+          c.CornerRadius = UDim.new(0.5, 0)
+          c.Parent = f
+          local st = Instance.new("UIStroke")
+          st.Color = Color3.fromRGB(225, 238, 252)
+          st.Thickness = 1.6
+          st.Transparency = 1
+          st.Parent = f
+          ring:SetAttribute("xocoStroke", true)
+          ring:SetAttribute("xocoK", 0)
+        end)
+        return ring, ok
+      end
+      local function ringStroke(ring)
+        local sg = ring:FindFirstChildOfClass("SurfaceGui")
+        local f = sg and sg:FindFirstChildOfClass("Frame")
+        return f and f:FindFirstChildOfClass("UIStroke") or nil
+      end
       if kind == "Rain" then
-        for i = 1, 650 do
+        local nDrops = math.floor(1100 * dens)
+        for i = 1, nDrops do
           local tier = i % 4
           local w, L, tr, sp
           if tier == 0 then
-            w, L, tr, sp = rnd(0.04, 0.055), rnd(3.4, 5.2), rnd(0.5, 0.62), rnd(62, 78)
+            w, L, tr, sp = rnd(0.045, 0.06), rnd(4.2, 6.4), rnd(0.46, 0.58), rnd(92, 118)
           elseif tier == 1 or tier == 2 then
-            w, L, tr, sp = rnd(0.026, 0.036), rnd(2.4, 3.8), rnd(0.64, 0.74), rnd(56, 70)
+            w, L, tr, sp = rnd(0.028, 0.04), rnd(3, 4.8), rnd(0.62, 0.72), rnd(84, 108)
           else
-            w, L, tr, sp = rnd(0.016, 0.022), rnd(1.8, 2.8), rnd(0.76, 0.86), rnd(50, 62)
+            w, L, tr, sp = rnd(0.016, 0.024), rnd(2.2, 3.4), rnd(0.76, 0.86), rnd(76, 96)
           end
-          local col = Color3.fromRGB(math.floor(rnd(172, 205)), math.floor(rnd(196, 222)), math.floor(rnd(228, 248)))
+          local col = Color3.fromRGB(math.floor(rnd(178, 210)), math.floor(rnd(200, 226)), math.floor(rnd(230, 250)))
           local part = newPart(folder, BLOCK, Vector3.new(w, w, L), col, NEON, tr)
           local pos = spawnBox(C0)
           part.CFrame = CFrame.new(pos)
           items[i] = {p = pos, sp = sp, idx = reg(part), L = L}
         end
-        for i = 1, 36 do
-          local ring = newPart(folder, CYL, Vector3.new(0.012, 0.2, 0.2), Color3.fromRGB(205, 225, 245), NEON, 1)
-          splashRings[i] = {part = ring, t = 1, idx = reg(ring), pos = Vector3.zero}
+        for i = 1, 48 do
+          local ring = makeRing()
+          splashRings[i] = {part = ring, t = 2, dur = 0.4, maxD = 1.2, idx = reg(ring), cf = CFrame.new(0, -1e5, 0), stroke = ringStroke(ring)}
         end
         burstPart = newPart(folder, BLOCK, Vector3.new(0.1, 0.1, 0.1), Color3.new(1, 1, 1), PLASTIC, 1)
         burst = Instance.new("ParticleEmitter")
         burst.Rate = 0
-        burst.Lifetime = NumberRange.new(0.22, 0.42)
-        burst.Speed = NumberRange.new(3.5, 7.5)
-        burst.SpreadAngle = Vector2.new(42, 42)
+        burst.Lifetime = NumberRange.new(0.28, 0.5)
+        burst.Speed = NumberRange.new(4, 9.5)
+        burst.SpreadAngle = Vector2.new(55, 55)
         burst.EmissionDirection = Enum.NormalId.Top
-        burst.Acceleration = Vector3.new(0, -34, 0)
-        burst.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.09), NumberSequenceKeypoint.new(1, 0.02)})
-        burst.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1)})
-        burst.LightEmission = 0.5
+        burst.Acceleration = Vector3.new(0, -48, 0)
+        burst.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0.02)})
+        burst.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1)})
+        burst.LightEmission = 0.6
         burst.LightInfluence = 0
-        burst.Color = ColorSequence.new(Color3.fromRGB(210, 228, 246))
+        burst.Color = ColorSequence.new(Color3.fromRGB(215, 232, 248))
         burst.LockedToPart = false
         burst.Parent = burstPart
+        mist = Instance.new("ParticleEmitter")
+        mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+        mist.Rate = 0
+        mist.Lifetime = NumberRange.new(0.35, 0.6)
+        mist.Speed = NumberRange.new(0.4, 1.2)
+        mist.SpreadAngle = Vector2.new(80, 80)
+        mist.EmissionDirection = Enum.NormalId.Top
+        mist.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1.1)})
+        mist.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.82), NumberSequenceKeypoint.new(1, 1)})
+        mist.LightEmission = 0.3
+        mist.LightInfluence = 0.2
+        mist.Color = ColorSequence.new(Color3.fromRGB(220, 232, 245))
+        mist.LockedToPart = false
+        mist.Parent = burstPart
       elseif kind == "Snowflakes" then
-        local ICEC = Color3.fromRGB(232, 245, 255)
-        for i = 1, 40 do
-          local sz = rnd(0.4, 1.05)
+        local ICEC, ICEB = Color3.fromRGB(236, 247, 255), Color3.fromRGB(205, 228, 250)
+        for i = 1, math.floor(56 * dens) do
+          local sz = rnd(0.45, 1.15)
           local arms = {}
           for k = 0, 2 do
-            arms[#arms + 1] = {idx = reg(newPart(folder, BLOCK, Vector3.new(sz, 0.028, 0.04), ICEC, NEON, 0.1)), rot = CFrame.Angles(0, 0, k * math.pi / 3), off = CFrame.new()}
+            arms[#arms + 1] = {idx = reg(newPart(folder, BLOCK, Vector3.new(sz, 0.026, 0.036), ICEC, NEON, 0.08)), rot = CFrame.Angles(0, 0, k * math.pi / 3), off = CFrame.new()}
           end
           for k = 0, 2 do
-            arms[#arms + 1] = {idx = reg(newPart(folder, BLOCK, Vector3.new(sz * 0.52, 0.022, 0.032), ICEC, NEON, 0.2)), rot = CFrame.Angles(0, 0, math.pi / 6 + k * math.pi / 3), off = CFrame.new()}
+            arms[#arms + 1] = {idx = reg(newPart(folder, BLOCK, Vector3.new(sz * 0.5, 0.02, 0.028), ICEB, NEON, 0.22)), rot = CFrame.Angles(0, 0, math.pi / 6 + k * math.pi / 3), off = CFrame.new()}
           end
           for k = 0, 5 do
             local a = k * math.pi / 3
-            local tip = reg(newPart(folder, BLOCK, Vector3.new(sz * 0.2, 0.02, 0.026), ICEC, NEON, 0.1))
-            arms[#arms + 1] = {idx = tip, rot = CFrame.Angles(0, 0, a + math.pi / 3.6), off = CFrame.new(math.cos(a) * sz * 0.34, math.sin(a) * sz * 0.34, 0)}
+            local len = sz * 0.2
+            for _, sgn in ipairs({-1, 1}) do
+              local b = a + sgn * math.rad(55)
+              local bx, by = math.cos(a) * sz * 0.27, math.sin(a) * sz * 0.27
+              arms[#arms + 1] = {
+                idx = reg(newPart(folder, BLOCK, Vector3.new(len, 0.018, 0.024), ICEC, NEON, 0.14)),
+                rot = CFrame.Angles(0, 0, b),
+                off = CFrame.new(bx + math.cos(b) * len * 0.5, by + math.sin(b) * len * 0.5, 0)
+              }
+            end
           end
           local pos = spawnBox(C0)
           items[#items + 1] = {
-            big = true, p = pos, sz = sz, arms = arms,
-            v = Vector3.new(rnd(-0.4, 0.4), -rnd(1.2, 3.2), rnd(-0.4, 0.4)),
+            big = true, p = pos, sz = sz, arms = arms, land = true,
+            v = Vector3.new(rnd(-0.5, 0.5), -rnd(4.5, 7.2), rnd(-0.5, 0.5)),
             ph = rnd(0, 6.28), sway = rnd(0.5, 1.6),
-            axis = Vector3.new(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).Unit, spin = rnd(-1.6, 1.6), a0 = rnd(0, 6.28),
-            ax2 = Vector3.new(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).Unit, spin2 = rnd(-0.9, 0.9)
+            axis = Vector3.new(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).Unit, spin = rnd(-1.8, 1.8), a0 = rnd(0, 6.28),
+            ax2 = Vector3.new(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).Unit, spin2 = rnd(-1, 1)
           }
         end
-        for i = 1, 170 do
-          local sz = rnd(0.05, 0.16)
-          local part = newPart(folder, BALL, Vector3.new(sz, sz, sz), Color3.fromRGB(240, 248, 255), NEON, rnd(0.15, 0.5))
+        for i = 1, math.floor(320 * dens) do
+          local sz = rnd(0.05, 0.17)
+          local part = newPart(folder, BALL, Vector3.new(sz, sz, sz), Color3.fromRGB(242, 249, 255), NEON, rnd(0.12, 0.5))
           local pos = spawnBox(C0)
           items[#items + 1] = {
-            p = pos, idx = reg(part), ph = rnd(0, 6.28), sway = rnd(0.4, 1.4),
-            v = Vector3.new(rnd(-0.3, 0.3), -rnd(0.9, 2.6), rnd(-0.3, 0.3))
+            p = pos, idx = reg(part), ph = rnd(0, 6.28), sway = rnd(0.4, 1.4), land = true,
+            v = Vector3.new(rnd(-0.4, 0.4), -rnd(4, 8.2), rnd(-0.4, 0.4))
           }
         end
-        for i = 1, 22 do
-          local sz = rnd(0.35, 0.7)
-          local part = newPart(folder, BALL, Vector3.new(sz, sz, sz), Color3.fromRGB(235, 245, 255), NEON, rnd(0.82, 0.92))
+        for i = 1, math.floor(26 * dens) do
+          local sz = rnd(0.35, 0.75)
+          local part = newPart(folder, BALL, Vector3.new(sz, sz, sz), Color3.fromRGB(235, 245, 255), NEON, rnd(0.84, 0.93))
           local pos = spawnBox(C0)
           items[#items + 1] = {
             p = pos, idx = reg(part), ph = rnd(0, 6.28), sway = rnd(0.3, 0.9),
-            v = Vector3.new(rnd(-0.2, 0.2), -rnd(0.8, 1.8), rnd(-0.2, 0.2))
+            v = Vector3.new(rnd(-0.3, 0.3), -rnd(3, 5.5), rnd(-0.3, 0.3))
           }
         end
+        puffPart = newPart(folder, BLOCK, Vector3.new(0.1, 0.1, 0.1), Color3.new(1, 1, 1), PLASTIC, 1)
+        snowPuff = Instance.new("ParticleEmitter")
+        snowPuff.Rate = 0
+        snowPuff.Lifetime = NumberRange.new(0.5, 0.95)
+        snowPuff.Speed = NumberRange.new(0.8, 2.6)
+        snowPuff.SpreadAngle = Vector2.new(70, 70)
+        snowPuff.EmissionDirection = Enum.NormalId.Top
+        snowPuff.Acceleration = Vector3.new(0, -3.5, 0)
+        snowPuff.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0.02)})
+        snowPuff.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1)})
+        snowPuff.LightEmission = 0.7
+        snowPuff.LightInfluence = 0
+        snowPuff.Color = ColorSequence.new(Color3.fromRGB(240, 248, 255))
+        snowPuff.LockedToPart = false
+        snowPuff.Parent = puffPart
+        snowMist = Instance.new("ParticleEmitter")
+        snowMist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+        snowMist.Rate = 0
+        snowMist.Lifetime = NumberRange.new(0.6, 1.1)
+        snowMist.Speed = NumberRange.new(0.3, 0.9)
+        snowMist.SpreadAngle = Vector2.new(85, 85)
+        snowMist.EmissionDirection = Enum.NormalId.Top
+        snowMist.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0.7)})
+        snowMist.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.85), NumberSequenceKeypoint.new(1, 1)})
+        snowMist.LightEmission = 0.5
+        snowMist.LightInfluence = 0
+        snowMist.Color = ColorSequence.new(Color3.fromRGB(245, 250, 255))
+        snowMist.LockedToPart = false
+        snowMist.Parent = puffPart
       else
         for i = 1, 120 do
           local w, h = rnd(0.2, 0.36), rnd(0.28, 0.5)
@@ -71843,52 +71933,82 @@ do
         end
       end
       return {
-        update = function(dt, t, C)
+        update = function(dt, t, C, o)
+          o = o or {}
+          local spd, wnd = o.speed or 1, o.wind or 1
           local gust = math.sin(t * 0.23) * 0.5 + math.sin(t * 0.61 + 1.3) * 0.3
           rp.FilterDescendantsInstances = {lp.Character, folder}
           if kind == "Rain" then
-            local wx, wz = 7 + gust * 6, 1.5 + math.sin(t * 0.37) * 1.2
+            local wx, wz = (10 + gust * 8) * wnd, (2 + math.sin(t * 0.37) * 1.5) * wnd
             local casts = 0
             for _, e in ipairs(items) do
-              local vel = Vector3.new(wx, -e.sp, wz)
+              local vel = Vector3.new(wx, -e.sp * spd, wz)
               local p = e.p + vel * dt
               local before = p.Y
               local np = wrapBox(p, C)
-              if np.Y > before + 10 and casts < 4 and math.random() < 0.3 then
+              if np.Y > before + 10 and casts < 3 and math.random() < 0.3 then
                 casts += 1
-                local hit = Workspace:Raycast(Vector3.new(np.X, C.Y + 30, np.Z), Vector3.new(0, -90, 0), rp)
+                local hit = Workspace:Raycast(Vector3.new(np.X, C.Y + 40, np.Z), Vector3.new(0, -130, 0), rp)
                 if hit and burst then
-                  splashI = splashI % #splashRings + 1
-                  local r = splashRings[splashI]
-                  r.pos = hit.Position + hit.Normal * 0.04
-                  r.t = 0
-                  r.cf = CFrame.lookAt(r.pos, r.pos + hit.Normal) * CFrame.Angles(0, math.pi / 2, 0)
-                  burstPart.Position = r.pos
-                  burst:Emit(3)
+                  local pos = hit.Position + hit.Normal * 0.03
+                  local cf = CFrame.lookAt(pos, pos + hit.Normal) * CFrame.Angles(-math.pi / 2, 0, 0)
+                  for n = 1, 2 do
+                    splashI = splashI % #splashRings + 1
+                    local r = splashRings[splashI]
+                    r.t = n == 1 and 0 or -0.22
+                    r.dur = n == 1 and 0.36 or 0.55
+                    r.maxD = n == 1 and 0.9 or 1.9
+                    r.cf = cf * CFrame.Angles(0, math.random() * 6.28, 0)
+                  end
+                  burstPart.Position = pos
+                  burst:Emit(6)
+                  mist:Emit(1)
                 end
               end
               e.p = np
-              clist[e.idx] = CFrame.lookAt(np, np + vel) * CFrame.new(0, 0, 0)
+              clist[e.idx] = CFrame.lookAt(np, np + vel)
             end
             for _, r in ipairs(splashRings) do
               if r.t < 1 then
-                r.t += dt / 0.45
-                local k = math.min(r.t, 1)
-                local d = 0.18 + k * 1.5
-                r.part.Size = Vector3.new(0.012, d, d)
-                r.part.Transparency = 0.45 + k * 0.55
-                clist[r.idx] = r.cf
-                if k >= 1 then clist[r.idx] = CFrame.new(0, -1e5, 0) end
+                r.t += dt / r.dur
+                if r.t >= 1 then
+                  clist[r.idx] = CFrame.new(0, -1e5, 0)
+                  if r.stroke then r.stroke.Transparency = 1 end
+                elseif r.t > 0 then
+                  local k = r.t
+                  local ease = 1 - (1 - k) * (1 - k)
+                  local d = 0.12 + ease * r.maxD
+                  r.part.Size = Vector3.new(d, 0.01, d)
+                  if r.stroke then
+                    r.stroke.Transparency = 0.2 + 0.8 * k ^ 0.7
+                    r.stroke.Thickness = 1.8 - k * 1.1
+                  else
+                    r.part.Transparency = 0.45 + k * 0.55
+                  end
+                  clist[r.idx] = r.cf
+                else
+                  clist[r.idx] = CFrame.new(0, -1e5, 0)
+                end
               end
             end
           else
             local snow = kind == "Snowflakes"
+            local puffs = 0
             for _, e in ipairs(items) do
               local s = math.sin(t * e.sway + e.ph)
               local amp = snow and 0.9 or 1.9
-              local wind = gust * (snow and 1.4 or 2.6)
-              local p = e.p + e.v * dt + Vector3.new((s * amp + wind) * dt, e.pollen and math.sin(t * 0.9 + e.ph) * 0.3 * dt or 0, math.cos(t * e.sway * 0.8 + e.ph) * amp * 0.6 * dt)
+              local wind = gust * (snow and 1.4 or 2.6) * wnd
+              local p = e.p + e.v * (dt * spd) + Vector3.new((s * amp + wind) * dt, e.pollen and math.sin(t * 0.9 + e.ph) * 0.3 * dt or 0, math.cos(t * e.sway * 0.8 + e.ph) * amp * 0.6 * dt)
               local np = wrapBox(p, C)
+              if snow and e.land and np.Y > p.Y + 10 and puffs < 2 and math.random() < 0.18 then
+                puffs += 1
+                local hit = Workspace:Raycast(Vector3.new(np.X, C.Y + 40, np.Z), Vector3.new(0, -130, 0), rp)
+                if hit and snowPuff then
+                  puffPart.Position = hit.Position + hit.Normal * 0.05
+                  snowPuff:Emit(3)
+                  snowMist:Emit(1)
+                end
+              end
               e.p = np
               if e.big then
                 local base = CFrame.new(np) * CFrame.fromAxisAngle(e.axis, e.a0 + t * e.spin) * CFrame.fromAxisAngle(e.ax2, t * e.spin2)
@@ -71914,7 +72034,365 @@ do
         end,
         destroy = function()
           if burst then burst:Destroy() end
+          if mist then mist:Destroy() end
+          if snowPuff then snowPuff:Destroy() end
+          if snowMist then snowMist:Destroy() end
         end
+      }
+    end
+    local AUTUMN = {
+      Color3.fromRGB(196, 52, 28), Color3.fromRGB(222, 98, 24), Color3.fromRGB(238, 154, 34),
+      Color3.fromRGB(226, 188, 48), Color3.fromRGB(158, 40, 30), Color3.fromRGB(128, 78, 34),
+      Color3.fromRGB(176, 108, 36), Color3.fromRGB(104, 56, 30), Color3.fromRGB(204, 70, 34), Color3.fromRGB(148, 132, 40)
+    }
+    local BIRDC = {
+      {Color3.fromRGB(46, 46, 52), Color3.fromRGB(30, 30, 34)},
+      {Color3.fromRGB(236, 238, 242), Color3.fromRGB(120, 126, 138)},
+      {Color3.fromRGB(104, 78, 56), Color3.fromRGB(58, 42, 32)},
+      {Color3.fromRGB(86, 104, 132), Color3.fromRGB(44, 52, 70)}
+    }
+    local function buildLeafFall(folder, kind, dens)
+      dens = dens or 1
+      local autumn = kind == "Autumn"
+      local C0 = Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position or Vector3.zero
+      local items, plist, clist, nParts = {}, {}, {}, 0
+      local function reg(p)
+        nParts += 1
+        plist[nParts] = p
+        clist[nParts] = CFrame.new(0, -1e5, 0)
+        return nParts
+      end
+      local HIDE = CFrame.new(0, -1e5, 0)
+      local function addPart(it, shape, size, col, mat, off)
+        local part = newPart(folder, shape, size, col, mat, 0)
+        it.parts[#it.parts + 1] = {idx = reg(part), part = part, off = off}
+      end
+      local count = math.floor((autumn and 95 or 150) * dens)
+      for i = 1, count do
+        local it = {parts = {}, state = "wait", wait = rnd(0, 9), ph = rnd(0, 6.28), sway = rnd(0.6, 1.7), fl = rnd(0.9, 2.2), spin = rnd(-1.6, 1.6), tilt = rnd(0.5, 1.2), yaw = rnd(0, 6.28), rest = rnd(0.9, 1.1)}
+        if autumn then
+          local col = AUTUMN[math.random(1, #AUTUMN)]
+          local dark = col:Lerp(Color3.fromRGB(40, 20, 10), 0.35)
+          local s = rnd(0.55, 1.05)
+          it.v = Vector3.new(rnd(-0.6, 0.6), -rnd(2.2, 3.8), rnd(-0.6, 0.6))
+          local maple = math.random() < 0.5
+          if maple then
+            addPart(it, CYL, Vector3.new(0.01, 0.3 * s, 0.44 * s), col, FABRIC, CFrame.new(0, 0, 0))
+            for _, sg in ipairs({-1, 1}) do
+              addPart(it, CYL, Vector3.new(0.01, 0.22 * s, 0.34 * s), col:Lerp(Color3.new(1, 1, 1), 0.06), FABRIC, CFrame.new(sg * 0.2 * s, 0, -0.04 * s) * CFrame.Angles(0, sg * 0.9, 0))
+              addPart(it, CYL, Vector3.new(0.01, 0.16 * s, 0.26 * s), col:Lerp(dark, 0.12), FABRIC, CFrame.new(sg * 0.13 * s, 0, 0.17 * s) * CFrame.Angles(0, sg * -0.7, 0))
+            end
+            addPart(it, BLOCK, Vector3.new(0.012, 0.012, 0.5 * s), dark, FABRIC, CFrame.new(0, 0.008, 0.02 * s))
+            addPart(it, BLOCK, Vector3.new(0.014, 0.014, 0.2 * s), dark, FABRIC, CFrame.new(0, 0, 0.36 * s))
+          else
+            addPart(it, CYL, Vector3.new(0.01, 0.3 * s, 0.62 * s), col, FABRIC, CFrame.new(0, 0, 0))
+            addPart(it, CYL, Vector3.new(0.01, 0.2 * s, 0.5 * s), col:Lerp(Color3.fromRGB(255, 220, 120), 0.14), FABRIC, CFrame.new(0.04 * s, 0.004, 0.02 * s) * CFrame.Angles(0, 0.12, 0))
+            addPart(it, BLOCK, Vector3.new(0.012, 0.012, 0.66 * s), dark, FABRIC, CFrame.new(0, 0.008, 0))
+            addPart(it, BLOCK, Vector3.new(0.014, 0.014, 0.18 * s), dark, FABRIC, CFrame.new(0, 0, 0.4 * s))
+          end
+          it.flat = CFrame.new(0, 0.02, 0)
+        else
+          local w, h = rnd(0.2, 0.36), rnd(0.28, 0.5)
+          local col = PINKS[math.random(1, #PINKS)]
+          it.v = Vector3.new(rnd(-0.7, 0.7), -rnd(1.5, 3), rnd(-0.7, 0.7))
+          addPart(it, CYL, Vector3.new(0.012, w, h), col, FABRIC, CFrame.new(0, 0, 0))
+          addPart(it, CYL, Vector3.new(0.014, w * 0.45, h * 0.4), col:Lerp(Color3.new(1, 1, 1), 0.45), FABRIC, CFrame.new(0, 0.003, h * 0.22))
+          it.flat = CFrame.new(0, 0.015, 0)
+        end
+        items[i] = it
+      end
+      local birds, nextBirds, flock = {}, os.clock() + rnd(8, 14), nil
+      for i = 1, 4 do
+        local pal = BIRDC[math.random(1, #BIRDC)]
+        local b = {pal = pal, parts = {}}
+        local function bp(shape, size, col, mat)
+          local part = newPart(folder, shape, size, col, mat, 0)
+          return reg(part)
+        end
+        b.body = bp(BALL, Vector3.new(0.34, 0.3, 0.7), pal[1], PLASTIC)
+        b.chest = bp(BALL, Vector3.new(0.28, 0.24, 0.42), pal[1]:Lerp(Color3.new(1, 1, 1), 0.3), PLASTIC)
+        b.head = bp(BALL, Vector3.new(0.22, 0.22, 0.24), pal[2], PLASTIC)
+        b.beak = bp(BLOCK, Vector3.new(0.05, 0.04, 0.14), Color3.fromRGB(240, 170, 40), PLASTIC)
+        b.tail = bp(BLOCK, Vector3.new(0.2, 0.02, 0.34), pal[2], PLASTIC)
+        b.wIn, b.wOut = {}, {}
+        for _, sg in ipairs({-1, 1}) do
+          b.wIn[sg] = bp(BLOCK, Vector3.new(0.7, 0.025, 0.34), pal[1], PLASTIC)
+          b.wOut[sg] = bp(BLOCK, Vector3.new(0.62, 0.02, 0.26), pal[2], PLASTIC)
+        end
+        b.active = false
+        birds[i] = b
+      end
+      local rp = RaycastParams.new()
+      rp.FilterType = Enum.RaycastFilterType.Exclude
+      local lp = __S.Players.LocalPlayer
+      local function flush()
+        local ok = pcall(Workspace.BulkMoveTo, Workspace, plist, clist, Enum.BulkMoveMode.FireCFrameChanged)
+        if not ok then
+          for i = 1, nParts do plist[i].CFrame = clist[i] end
+        end
+      end
+      local function setTr(it, v)
+        for _, pr in ipairs(it.parts) do pr.part.Transparency = v end
+      end
+      local function place(it, cf)
+        for _, pr in ipairs(it.parts) do clist[pr.idx] = cf * pr.off end
+      end
+      local function hide(it)
+        for _, pr in ipairs(it.parts) do clist[pr.idx] = HIDE end
+      end
+      return {
+        update = function(dt, t, C, o)
+          o = o or {}
+          local spd, wnd = o.speed or 1, o.wind or 1
+          local gust = math.sin(t * 0.23) * 0.5 + math.sin(t * 0.61 + 1.3) * 0.3
+          rp.FilterDescendantsInstances = {lp.Character, folder}
+          local casts = 0
+          for _, it in ipairs(items) do
+            if it.state == "wait" then
+              it.wait -= dt
+              if it.wait <= 0 and casts < 3 then
+                casts += 1
+                local x, z = C.X + rnd(-BX, BX), C.Z + rnd(-BX, BX)
+                local h = Workspace:Raycast(Vector3.new(x, C.Y + 60, z), Vector3.new(0, -220, 0), rp)
+                it.gy = h and h.Position.Y or (C.Y - 6)
+                it.nrm = h and h.Normal or Vector3.yAxis
+                it.p = Vector3.new(x, math.max(it.gy + 12, C.Y + rnd(18, HU)), z)
+                it.state = "fall"
+                setTr(it, 0)
+              end
+            elseif it.state == "fall" then
+              local s = math.sin(t * it.sway + it.ph)
+              local amp = autumn and 2.1 or 1.7
+              local wind = gust * 2.4 * wnd
+              local np = it.p + it.v * (dt * spd) + Vector3.new((s * amp + wind) * dt, 0, math.cos(t * it.sway * 0.8 + it.ph) * amp * 0.6 * dt)
+              it.p = np
+              if np.Y <= it.gy + 0.04 then
+                it.state = "rest"
+                it.timer = 10
+                it.pos = Vector3.new(np.X, it.gy, np.Z)
+                it.ryaw = it.yaw + t * it.spin
+              else
+                local tx, tz = it.tilt * math.sin(t * it.fl + it.ph), it.tilt * math.cos(t * it.fl * 0.83 + it.ph)
+                place(it, CFrame.new(np) * CFrame.Angles(0, it.yaw + t * it.spin, 0) * CFrame.Angles(tx, 0, tz))
+              end
+            elseif it.state == "rest" then
+              it.timer -= dt
+              if it.timer <= 0 then
+                it.state = "wait"
+                it.wait = rnd(0, 2.5)
+                hide(it)
+              else
+                if it.timer < 1.5 then setTr(it, 1 - it.timer / 1.5) end
+                local up = it.nrm or Vector3.yAxis
+                local base = CFrame.new(it.pos + up * 0.02)
+                if up.Y < 0.999 then
+                  base = CFrame.new(it.pos + up * 0.02) * CFrame.fromMatrix(Vector3.zero, up:Cross(Vector3.xAxis).Magnitude > 0.01 and up:Cross(Vector3.xAxis).Unit or Vector3.zAxis, up)
+                end
+                place(it, base * CFrame.Angles(0, it.ryaw, 0) * CFrame.Angles(0.04 * it.rest, 0, 0.05 * it.rest))
+              end
+            end
+          end
+          local now = os.clock()
+          if not flock and now >= nextBirds then
+            local ang = rnd(0, 6.28)
+            local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+            local start = Vector3.new(C.X, 0, C.Z) - dir * 85
+            local side = Vector3.new(-dir.Z, 0, dir.X) * rnd(-25, 25)
+            local alt = C.Y + rnd(14, 30)
+            local n = math.random(2, 4)
+            flock = {t0 = now, dir = dir, start = start + side, alt = alt, n = n, speed = rnd(13, 17), off = {}}
+            for i = 1, n do
+              local b = birds[i]
+              b.active = true
+              b.ph = rnd(0, 6.28)
+              b.glide = rnd(0, 6.28)
+              flock.off[i] = Vector3.new((i - 1) * rnd(2.5, 4) * (i % 2 == 0 and 1 or -1), rnd(-1.5, 1.5), -(i - 1) * rnd(2, 4))
+            end
+          end
+          if flock then
+            local el = now - flock.t0
+            local dir = flock.dir
+            local right = Vector3.new(-dir.Z, 0, dir.X)
+            for i = 1, flock.n do
+              local b = birds[i]
+              local o3 = flock.off[i]
+              local pos = flock.start + dir * (el * flock.speed) + right * o3.X + dir * o3.Z
+              local y = flock.alt + o3.Y + math.sin(el * 0.7 + b.ph) * 1.4
+              pos = Vector3.new(pos.X, y, pos.Z)
+              local fwd = Vector3.new(dir.X, math.cos(el * 0.7 + b.ph) * 0.08, dir.Z)
+              local flapAmp = math.clamp(0.5 + 1.1 * math.sin(el * 0.6 + b.glide), 0, 1)
+              local wph = el * (8 + 1.5 * math.sin(b.ph)) + b.ph
+              local th = (0.15 + 0.85 * flapAmp) * math.sin(wph) * 0.75 + 0.12 * (1 - flapAmp)
+              local bank = math.sin(el * 0.5 + b.ph) * 0.12
+              local base = CFrame.lookAt(pos, pos + fwd) * CFrame.Angles(0, 0, bank) * CFrame.Angles(math.sin(wph + 1) * 0.04 * flapAmp - 0.03, 0, 0)
+              clist[b.body] = base
+              clist[b.chest] = base * CFrame.new(0, -0.04, -0.12)
+              clist[b.head] = base * CFrame.new(0, 0.05, -0.42)
+              clist[b.beak] = base * CFrame.new(0, 0.03, -0.58)
+              clist[b.tail] = base * CFrame.new(0, 0, 0.5) * CFrame.Angles(math.sin(wph) * 0.08, 0, 0)
+              for _, sg in ipairs({-1, 1}) do
+                local hinge = base * CFrame.new(sg * 0.1, 0.06, -0.06) * CFrame.Angles(0, 0, sg * th)
+                clist[b.wIn[sg]] = hinge * CFrame.new(sg * 0.35, 0, 0)
+                local oh = hinge * CFrame.new(sg * 0.7, 0, 0.01) * CFrame.Angles(0, sg * 0.1, sg * th * 0.9)
+                clist[b.wOut[sg]] = oh * CFrame.new(sg * 0.31, 0, 0.03)
+              end
+            end
+            if el * flock.speed > 175 then
+              for i = 1, 4 do
+                local b = birds[i]
+                b.active = false
+                for _, k in ipairs({b.body, b.chest, b.head, b.beak, b.tail, b.wIn[-1], b.wIn[1], b.wOut[-1], b.wOut[1]}) do clist[k] = HIDE end
+              end
+              flock = nil
+              nextBirds = now + rnd(22, 28)
+            end
+          end
+          flush()
+        end,
+        destroy = function() end
+      }
+    end
+    local BFLY = {
+      {Color3.fromRGB(242, 128, 28), Color3.fromRGB(255, 240, 215), Color3.fromRGB(28, 20, 18)},
+      {Color3.fromRGB(42, 118, 240), Color3.fromRGB(150, 210, 255), Color3.fromRGB(12, 18, 44)},
+      {Color3.fromRGB(255, 226, 72), Color3.fromRGB(70, 80, 210), Color3.fromRGB(26, 24, 20)},
+      {Color3.fromRGB(236, 122, 204), Color3.fromRGB(255, 224, 244), Color3.fromRGB(64, 22, 74)},
+      {Color3.fromRGB(64, 204, 116), Color3.fromRGB(255, 232, 96), Color3.fromRGB(12, 42, 26)},
+      {Color3.fromRGB(250, 250, 250), Color3.fromRGB(150, 150, 160), Color3.fromRGB(78, 78, 86)},
+      {Color3.fromRGB(152, 104, 232), Color3.fromRGB(232, 214, 255), Color3.fromRGB(38, 22, 74)},
+      {Color3.fromRGB(205, 44, 44), Color3.fromRGB(255, 255, 255), Color3.fromRGB(24, 16, 16)}
+    }
+    local function buildButterflies(folder, dens)
+      local cam0 = Workspace.CurrentCamera
+      local C0 = cam0 and cam0.CFrame.Position or Vector3.zero
+      local plist, clist, nParts = {}, {}, 0
+      local function reg(p)
+        nParts += 1
+        plist[nParts] = p
+        clist[nParts] = p.CFrame
+        return nParts
+      end
+      local rp = RaycastParams.new()
+      rp.FilterType = Enum.RaycastFilterType.Exclude
+      local lp = __S.Players.LocalPlayer
+      local flies = {}
+      local n = math.max(4, math.floor(16 * (dens or 1) + 0.5))
+      local order = {}
+      for i = 1, n do order[i] = ((i - 1) % #BFLY) + 1 end
+      for i = n, 2, -1 do
+        local j = math.random(1, i)
+        order[i], order[j] = order[j], order[i]
+      end
+      for i = 1, n do
+        local pal = BFLY[order[i]]
+        local sc = rnd(1.0, 1.7)
+        local f = {
+          sc = sc, ph = rnd(0, 6.28), freq = rnd(3.2, 5.4), speed = rnd(3.2, 6.2),
+          vel = Vector3.zero, fwd = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5).Unit,
+          roll = 0, gy = C0.Y - 4, gyT = rnd(0, 0.4), wayT = 0, hover = rnd(1.4, 6.5),
+          wings = {}, body = {}
+        }
+        local ang, r = rnd(0, 6.28), rnd(6, 24)
+        f.pos = Vector3.new(C0.X + math.cos(ang) * r, C0.Y - rnd(1, 4), C0.Z + math.sin(ang) * r)
+        for _, sign in ipairs({-1, 1}) do
+          for _, fore in ipairs({true, false}) do
+            local w, l = (fore and 0.52 or 0.4) * sc, (fore and 0.5 or 0.42) * sc
+            local cx = sign * (w * 0.5 + 0.035 * sc)
+            local cz = fore and -0.12 * sc or 0.2 * sc
+            local yawA, yawB = sign * (fore and 0.38 or -0.22), sign * (fore and -0.16 or 0.3)
+            local lay = {
+              {w = w, l = l, dx = 0, dz = 0, dy = -0.004, yaw = yawA, col = pal[3], mat = PLASTIC, tr = 0.04, th = 0.006},
+              {w = w * 0.9, l = l * 0.9, dx = 0, dz = 0, dy = 0, yaw = yawA, col = pal[1], mat = PLASTIC, tr = 0.02, th = 0.01},
+              {w = w * 0.8, l = l * 0.78, dx = sign * w * 0.06, dz = fore and l * 0.06 or -l * 0.04, dy = 0.003, yaw = yawB, col = pal[1]:Lerp(Color3.new(1, 1, 1), 0.14), mat = PLASTIC, tr = 0.02, th = 0.01},
+              {w = w * 0.3, l = l * 0.24, dx = sign * w * 0.2, dz = fore and -l * 0.14 or l * 0.12, dy = 0.007, yaw = yawA, col = pal[2], mat = NEON, tr = 0.22, th = 0.012}
+            }
+            local entry = {sign = sign, fore = fore, cx = cx, cz = cz, layers = {}}
+            for k, L in ipairs(lay) do
+              local part = newPart(folder, CYL, Vector3.new(L.th, L.w, L.l), L.col, L.mat, L.tr)
+              entry.layers[k] = {idx = reg(part), dx = L.dx, dz = L.dz, dy = L.dy, yaw = L.yaw}
+            end
+            f.wings[#f.wings + 1] = entry
+          end
+        end
+        local darkBody = pal[3]:Lerp(Color3.fromRGB(40, 30, 24), 0.5)
+        f.body[1] = {idx = reg(newPart(folder, CYL, Vector3.new(0.5 * sc, 0.07 * sc, 0.07 * sc), darkBody, PLASTIC, 0)), off = CFrame.new(0, 0, 0.2 * sc) * CFrame.Angles(0, math.pi / 2, 0)}
+        f.body[2] = {idx = reg(newPart(folder, BALL, Vector3.new(0.12 * sc, 0.12 * sc, 0.16 * sc), darkBody:Lerp(pal[1], 0.2), PLASTIC, 0)), off = CFrame.new(0, 0, -0.03 * sc)}
+        f.body[3] = {idx = reg(newPart(folder, BALL, Vector3.new(0.09 * sc, 0.09 * sc, 0.09 * sc), darkBody, PLASTIC, 0)), off = CFrame.new(0, 0.005 * sc, -0.14 * sc)}
+        for _, sign in ipairs({-1, 1}) do
+          f.body[#f.body + 1] = {idx = reg(newPart(folder, BLOCK, Vector3.new(0.012 * sc, 0.012 * sc, 0.32 * sc), darkBody, PLASTIC, 0)), off = CFrame.new(sign * 0.045 * sc, 0.07 * sc, -0.27 * sc) * CFrame.Angles(math.rad(28), sign * math.rad(-20), 0)}
+        end
+        f.body[#f.body + 1] = {idx = reg(newPart(folder, BALL, Vector3.new(0.05 * sc, 0.05 * sc, 0.05 * sc), pal[2], NEON, 0.3)), off = CFrame.new(0, 0.02 * sc, -0.08 * sc)}
+        flies[i] = f
+      end
+      local function flush()
+        local ok = pcall(Workspace.BulkMoveTo, Workspace, plist, clist, Enum.BulkMoveMode.FireCFrameChanged)
+        if not ok then
+          for i = 1, nParts do plist[i].CFrame = clist[i] end
+        end
+      end
+      return {
+        update = function(dt, t, C, o)
+          o = o or {}
+          local spd = o.speed or 1
+          rp.FilterDescendantsInstances = {lp.Character, folder}
+          for _, f in ipairs(flies) do
+            f.gyT -= dt
+            if f.gyT <= 0 then
+              f.gyT = 0.4
+              local h = Workspace:Raycast(f.pos + Vector3.new(0, 30, 0), Vector3.new(0, -90, 0), rp)
+              f.gy = h and h.Position.Y or (C.Y - 4)
+            end
+            f.wayT -= dt
+            if not f.way or f.wayT <= 0 or (Vector3.new(f.way.X, f.pos.Y, f.way.Z) - f.pos).Magnitude < 1.2 then
+              local ang, r = rnd(0, 6.28), rnd(4, 26)
+              f.way = Vector3.new(C.X + math.cos(ang) * r, 0, C.Z + math.sin(ang) * r)
+              f.hover = rnd(1.3, 7)
+              f.wayT = rnd(2.5, 6)
+            end
+            local target = Vector3.new(f.way.X, f.gy + f.hover, f.way.Z)
+            local to = target - f.pos
+            local dist = to.Magnitude
+            local dir = dist > 0.01 and to / dist or f.fwd
+            local speed = f.speed * spd * (0.75 + 0.25 * math.sin(t * 0.9 + f.ph))
+            local weave = Vector3.new(-dir.Z, 0, dir.X) * math.sin(t * 1.7 + f.ph * 2) * 0.9
+            local bob = Vector3.new(0, math.sin(t * f.freq * 2 + f.ph) * 0.35, 0)
+            f.vel = f.vel:Lerp(dir * speed + weave + bob, math.min(dt * 2.2, 1))
+            f.pos += f.vel * dt
+            if f.pos.Y < f.gy + 0.8 then f.pos = Vector3.new(f.pos.X, f.gy + 0.8, f.pos.Z) end
+            if (f.pos - C).Magnitude > 70 then
+              local ang, r = rnd(0, 6.28), rnd(10, 24)
+              f.pos = Vector3.new(C.X + math.cos(ang) * r, f.gy + 2, C.Z + math.sin(ang) * r)
+              f.vel = Vector3.zero
+              f.way = nil
+            end
+            local hv = Vector3.new(f.vel.X, 0, f.vel.Z)
+            local turn = 0
+            if hv.Magnitude > 0.4 then
+              local want = hv.Unit
+              turn = f.fwd:Cross(want).Y
+              local nf = f.fwd:Lerp(want, math.min(dt * 4, 1))
+              if nf.Magnitude > 0.01 then f.fwd = nf.Unit end
+            end
+            f.roll += (math.clamp(turn * 1.6, -0.55, 0.55) - f.roll) * math.min(dt * 4, 1)
+            local amp = 0.4 + 0.6 * math.clamp(0.5 + 0.9 * math.sin(t * 0.45 + f.ph * 3), 0, 1)
+            local wph = t * f.freq * 6.2832 + f.ph
+            local flapF = math.rad(18) + math.rad(52) * amp * math.sin(wph)
+            local flapH = math.rad(14) + math.rad(46) * amp * math.sin(wph - 0.45)
+            local p = f.pos + Vector3.new(0, math.sin(wph) * 0.06 * f.sc * amp, 0)
+            local fwd3 = Vector3.new(f.fwd.X, math.clamp(f.vel.Y * 0.08, -0.3, 0.3), f.fwd.Z)
+            local base = CFrame.lookAt(p, p + fwd3) * CFrame.Angles(math.sin(wph + 1.2) * 0.1 * amp + 0.08, 0, f.roll)
+            for _, wg in ipairs(f.wings) do
+              local th = (wg.fore and flapF or flapH) * wg.sign
+              local hinge = base * CFrame.Angles(0, 0, th)
+              for _, ly in ipairs(wg.layers) do
+                clist[ly.idx] = hinge * CFrame.new(wg.cx + wg.sign * ly.dx, ly.dy, wg.cz + ly.dz) * CFrame.Angles(0, ly.yaw, 0) * CFrame.Angles(0, 0, math.pi / 2)
+              end
+            end
+            for _, b in ipairs(f.body) do clist[b.idx] = base * b.off end
+          end
+          flush()
+        end,
+        destroy = function() end
       }
     end
     local function skyTakeover()
@@ -72177,9 +72655,14 @@ do
       }
     end
     function M.new(link)
-      link:Toggle("enabled", "Enable", false)
-      link:Dropdown("effect", "Effect", EFFECTS, "Snowflakes")
-      local conns, folder, fx, curKind = {}, nil, nil, nil
+      link:Toggle("enabled", "Enable", false):SetTip({title = "Weather Effects", body = "Draws the chosen effect around your camera."})
+      link:Dropdown("effect", "Effect", EFFECTS, "Snowflakes"):SetTip({title = "Effect", body = "Snowflakes, rain, blossom petals, butterflies or an aurora with a night sky."})
+      link:Slider("density", "Density", 100, 25, 200, 5, nil, "%"):SetTip({title = "Density", body = "How many flakes, drops, petals or butterflies are drawn. Higher values cost more frame rate."})
+      link:Slider("speed", "Speed", 100, 25, 250, 5, nil, "%"):SetTip({title = "Speed", body = "How fast things fall or fly."})
+      link:Slider("wind", "Wind", 100, 0, 250, 5, nil, "%"):SetTip({title = "Wind", body = "How strongly gusts push rain, snow and petals sideways."})
+      local conns, folder, fx, curKind, curDens = {}, nil, nil, nil, 1
+      local opts = {speed = 1, wind = 1}
+      local densSince, densWant = 0, 1
       local function clear()
         if fx then pcall(fx.destroy) fx = nil end
         if folder then pcall(function() folder:Destroy() end) folder = nil end
@@ -72193,20 +72676,32 @@ do
           return
         end
         local kind = link:Peek("effect") or "Snowflakes"
-        if kind ~= curKind or not folder or folder.Parent ~= cam then
+        local want = (tonumber(link:Peek("density")) or 100) / 100
+        if want ~= densWant then
+          densWant = want
+          densSince = os.clock()
+        end
+        local rebuild = kind ~= curKind or not folder or folder.Parent ~= cam
+        if not rebuild and densWant ~= curDens and os.clock() - densSince > 0.5 then rebuild = true end
+        if rebuild then
           clear()
           folder = Instance.new("Folder")
           folder.Name = "xocoFx"
           folder.Parent = cam
           curKind = kind
+          curDens = densWant
           local ok, res = pcall(function()
             if kind == "Aurora" then return buildAurora(folder) end
-            return buildFalling(folder, kind)
+            if kind == "Butterflies" then return buildButterflies(folder, curDens) end
+            if kind == "Blossom" or kind == "Autumn" then return buildLeafFall(folder, kind, curDens) end
+            return buildFalling(folder, kind, curDens)
           end)
           fx = ok and res or nil
         end
         t += dt
-        if fx then pcall(fx.update, math.min(dt, 0.1), t, cam.CFrame.Position) end
+        opts.speed = (tonumber(link:Peek("speed")) or 100) / 100
+        opts.wind = (tonumber(link:Peek("wind")) or 100) / 100
+        if fx then pcall(fx.update, math.min(dt, 0.1), t, cam.CFrame.Position, opts) end
       end)
       return {
         Destroy = function()
