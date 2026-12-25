@@ -28,9 +28,53 @@ do
       end
     end
     for _, k in ipairs({"__xoco_rage", "__xoco_rageToggle", "__xoco_game"}) do genv[k] = nil end
+    if getconnections then
+      local rs = game:GetService("RunService")
+      local uis = game:GetService("UserInputService")
+      local sigs = {rs.RenderStepped, rs.Heartbeat, rs.Stepped, uis.InputBegan, uis.InputEnded, uis.InputChanged}
+      local function mine(f)
+        if type(f) ~= "function" then return false end
+        local ok, consts = pcall(debug.getconstants, f)
+        if ok and type(consts) == "table" then
+          for _, c in pairs(consts) do
+            if type(c) == "string" then
+              local l = string.lower(c)
+              if string.find(l, "xoco", 1, true) or string.find(l, "limerence", 1, true) then return true end
+            end
+          end
+        end
+        local ok2, ups = pcall(debug.getupvalues, f)
+        if ok2 and type(ups) == "table" then
+          for _, u in pairs(ups) do
+            if type(u) == "function" then
+              local ok3, c2 = pcall(debug.getconstants, u)
+              if ok3 and type(c2) == "table" then
+                for _, c in pairs(c2) do
+                  if type(c) == "string" then
+                    local l = string.lower(c)
+                    if string.find(l, "xoco", 1, true) or string.find(l, "limerence", 1, true) then return true end
+                  end
+                end
+              end
+            end
+          end
+        end
+        return false
+      end
+      for _, sg in ipairs(sigs) do
+        local okc, list = pcall(getconnections, sg)
+        if okc and type(list) == "table" then
+          for _, cn in ipairs(list) do
+            local okf, f = pcall(function() return cn.Function end)
+            if okf and mine(f) then pcall(function() cn:Disconnect() end) end
+          end
+        end
+      end
+    end
+    genv.__xoco_token = {}
   end)
 end
-local __S = setmetatable({}, {
+local __S = setmetatable({__tok = getgenv().__xoco_token}, {
   __index = function(t, k)
     local ok, v = pcall(function()
       local svc = game:GetService(k)
@@ -747,7 +791,11 @@ do
   local function __modImpl()
     local b, c = game.JobId, {_destroyers = {}, _modules = {}}
     local d, e = c._destroyers, c._modules
+    local function superseded()
+      return getgenv().__xoco_token ~= __S.__tok
+    end
     function c.init()
+      if superseded() then return end
       local f = (getreg())
       local g = f[game.JobId]
       if g then
@@ -761,10 +809,13 @@ do
         pcall(g)
         task.wait()
       end
+      if superseded() then return end
       f[game.JobId] = c.unload
       getgenv().__xoco_cleanup = c.unload
       for h, i in pairs(e) do
+        if superseded() then pcall(c.unload) return end
         local j = i.new()
+        if superseded() then pcall(j.Destroy) pcall(c.unload) return end
         d[#d + 1] = j.Destroy
         e[h] = nil
         setthreadidentity(8)
@@ -26174,25 +26225,47 @@ do
       curRoot.ZIndex = 1000
       curRoot.Parent = curGui
       local curFills = {}
-      local rects = {}
-      for i = 0, 15 do
-        rects[#rects + 1] = {0, i, math.floor(i * 0.62) + 1, 1}
+      local BMP = {
+        "X",
+        "XX",
+        "X.X",
+        "X..X",
+        "X...X",
+        "X....X",
+        "X.....X",
+        "X......X",
+        "X.......X",
+        "X........X",
+        "X.........X",
+        "X..........X",
+        "X......XXXXXX",
+        "X...X..X",
+        "X..XX..X",
+        "X.X  X..X",
+        "XX   X..X",
+        "X     X..X",
+        "      XXXX"
+      }
+      local PX = 1.2
+      for y, row in ipairs(BMP) do
+        local x = 1
+        while x <= #row do
+          local ch = string.sub(row, x, x)
+          local x2 = x
+          while x2 < #row and string.sub(row, x2 + 1, x2 + 1) == ch do x2 += 1 end
+          if ch ~= " " then
+            local f = Instance.new("Frame")
+            f.BorderSizePixel = 0
+            f.BackgroundColor3 = ch == "X" and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+            f.Position = UDim2.fromOffset((x - 1) * PX, (y - 1) * PX)
+            f.Size = UDim2.fromOffset((x2 - x + 1) * PX, PX)
+            f.ZIndex = ch == "X" and 1000 or 1001
+            f.Parent = curRoot
+            if ch == "." then curFills[#curFills + 1] = f end
+          end
+          x = x2 + 1
+        end
       end
-      for j = 0, 6 do
-        rects[#rects + 1] = {3 + math.floor(j * 0.7), 11 + j, 4, 1}
-      end
-      local function rect(x, y, w, h, color, z, grow)
-        local f = Instance.new("Frame")
-        f.BorderSizePixel = 0
-        f.BackgroundColor3 = color
-        f.Position = UDim2.fromOffset(x - grow, y - grow)
-        f.Size = UDim2.fromOffset(w + grow * 2, h + grow * 2)
-        f.ZIndex = z
-        f.Parent = curRoot
-        return f
-      end
-      for _, r in ipairs(rects) do rect(r[1], r[2], r[3], r[4], Color3.new(0, 0, 0), 1000, 1) end
-      for _, r in ipairs(rects) do curFills[#curFills + 1] = rect(r[1], r[2], r[3], r[4], Color3.new(1, 1, 1), 1001, 0) end
       local function paintCursor()
         local ok, col = pcall(function() return a.H().colors.window.element.accent end)
         local c = Color3.fromRGB(110, 190, 255)
@@ -26234,6 +26307,19 @@ do
             aa.MouseIconEnabled = aB.icon
             aa.MouseIcon = aB.mouseIcon
             ax._savedMouse = nil
+            task.spawn(function()
+              for _ = 1, 30 do
+                local cam = workspace.CurrentCamera
+                local target = aB.behavior
+                local chr = __S.Players.LocalPlayer.Character
+                local hum = chr and chr:FindFirstChildOfClass("Humanoid")
+                if target == Enum.MouseBehavior.Default and cam and hum and hum.Health > 0 and (cam.Focus.Position - cam.CFrame.Position).Magnitude < 1.5 then
+                  target = Enum.MouseBehavior.LockCenter
+                end
+                if aa.MouseBehavior ~= target then aa.MouseBehavior = target end
+                task.wait()
+              end
+            end)
           end
         elseif not ax._savedMouse then
           local aB = {behavior = aa.MouseBehavior, icon = aa.MouseIconEnabled, mouseIcon = aa.MouseIcon}
@@ -70960,65 +71046,149 @@ do
     local function spawnBox(C)
       return Vector3.new(C.X + rnd(-BX, BX), C.Y + rnd(-HD, HU), C.Z + rnd(-BX, BX))
     end
+    local function glowTemplate(c0, c1)
+      local root = holder()
+      local d = solid(root, {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1)}, 0.5)
+      gradient(d, ColorSequence.new(c0, c1), 90, NumberSequence.new({NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.9)}))
+      return root
+    end
+    local function splashTemplate()
+      local root = holder()
+      local ring = solid(root, {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1}, 0.5)
+      local st = Instance.new("UIStroke")
+      st.Thickness = 1.5
+      st.Color = Color3.fromRGB(215, 235, 255)
+      st.Transparency = 0.3
+      st.Parent = ring
+      return root, st
+    end
     local function buildFalling(folder, kind)
       local list = {}
-      local tpls = {}
-      local count
+      local tpls, count = {}, 0
+      local C0 = Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position or Vector3.zero
+      local nBig = 0
       if kind == "Snowflakes" then
-        tpls = {snowTemplate(), bokehTemplate()}
-        count = 100
+        tpls = {snowTemplate(), bokehTemplate(), glowTemplate(Color3.fromRGB(235, 245, 255), Color3.fromRGB(190, 220, 255))}
+        nBig = 90
+        count = 230
       elseif kind == "Rain" then
         tpls = {rainTemplate()}
-        count = 280
+        count = 720
       else
         tpls = {
-          flowerTemplate(Color3.fromRGB(255, 140, 178), Color3.fromRGB(255, 240, 246)),
-          flowerTemplate(Color3.fromRGB(255, 176, 202), Color3.fromRGB(255, 250, 252)),
-          petalTemplate(Color3.fromRGB(255, 150, 186), Color3.fromRGB(255, 238, 244)),
-          petalTemplate(Color3.fromRGB(255, 190, 210), Color3.fromRGB(255, 248, 250))
+          flowerTemplate(Color3.fromRGB(255, 120, 165), Color3.fromRGB(255, 240, 246)),
+          flowerTemplate(Color3.fromRGB(255, 168, 196), Color3.fromRGB(255, 250, 252)),
+          flowerTemplate(Color3.fromRGB(240, 110, 160), Color3.fromRGB(255, 226, 238)),
+          petalTemplate(Color3.fromRGB(255, 140, 180), Color3.fromRGB(255, 238, 244)),
+          petalTemplate(Color3.fromRGB(255, 190, 210), Color3.fromRGB(255, 248, 250)),
+          petalTemplate(Color3.fromRGB(245, 120, 165), Color3.fromRGB(255, 232, 240)),
+          bokehTemplate(),
+          glowTemplate(Color3.fromRGB(255, 220, 150), Color3.fromRGB(255, 200, 120))
         }
-        count = 80
+        count = 210
       end
-      local C = Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position or Vector3.zero
       for i = 1, count do
-        local e = {part = mkPart(folder), p = spawnBox(C), ph = rnd(0, 6.28), spin = rnd(-1.4, 1.4), fl = rnd(0.8, 2.2), sway = rnd(0.5, 1.6)}
+        local e = {part = mkPart(folder), p = spawnBox(C0), ph = rnd(0, 6.28), spin = rnd(-1.4, 1.4), fl = rnd(0.8, 2.2), sway = rnd(0.5, 1.6)}
         if kind == "Snowflakes" then
-          local big = i <= 48
-          e.sz = big and rnd(0.4, 1.0) or rnd(0.12, 0.3)
-          e.v = Vector3.new(rnd(-0.4, 0.4), -rnd(1.4, 3.2), rnd(-0.4, 0.4))
-          e.gui, e.root = mkBillboard(e.part, big and tpls[1] or tpls[2], e.sz, e.sz, 140)
+          local big = i <= nBig
+          e.sz = big and rnd(0.35, 1.05) or rnd(0.08, 0.26)
+          e.v = Vector3.new(rnd(-0.4, 0.4), -rnd(1.2, 3.4) * (big and 1 or 0.8), rnd(-0.4, 0.4))
+          e.gui, e.root = mkBillboard(e.part, big and tpls[1] or tpls[2], e.sz, e.sz, 150)
           e.flip = big
+          if big then
+            local gl = tpls[3]:Clone()
+            gl.Size = UDim2.fromScale(1.7, 1.7)
+            gl.ZIndex = 0
+            gl.Parent = e.gui
+          end
         elseif kind == "Rain" then
-          e.sz = rnd(0.7, 1.5)
-          e.v = Vector3.new(rnd(5, 7), -rnd(48, 66), rnd(1, 3))
-          e.gui, e.root = mkBillboard(e.part, tpls[1], 0.05, e.sz, 120)
+          local near = i % 3 == 0
+          e.sz = near and rnd(1.2, 2.0) or rnd(0.7, 1.3)
+          e.w = near and 0.07 or 0.04
+          e.v = Vector3.new(rnd(5, 7), -rnd(52, 72), rnd(1, 3))
+          e.gui, e.root = mkBillboard(e.part, tpls[1], e.w, e.sz, 130)
           e.flip = false
         else
-          e.sz = rnd(0.45, 1.0)
-          e.v = Vector3.new(rnd(-0.8, 0.8), -rnd(1.6, 3.4), rnd(-0.8, 0.8))
-          e.gui, e.root = mkBillboard(e.part, tpls[math.random(1, 4)], e.sz, e.sz, 140)
-          e.flip = true
+          if i <= 150 then
+            e.sz = rnd(0.45, 1.1)
+            e.v = Vector3.new(rnd(-0.8, 0.8), -rnd(1.4, 3.2), rnd(-0.8, 0.8))
+            e.gui, e.root = mkBillboard(e.part, tpls[math.random(1, 6)], e.sz, e.sz, 150)
+            e.flip = true
+          else
+            e.sz = rnd(0.06, 0.16)
+            e.v = Vector3.new(rnd(-0.3, 0.3), rnd(-0.25, 0.15), rnd(-0.3, 0.3))
+            e.gui, e.root = mkBillboard(e.part, tpls[7], e.sz, e.sz, 110)
+            local gl = tpls[8]:Clone()
+            gl.Size = UDim2.fromScale(3.2, 3.2)
+            gl.Parent = e.gui
+            e.flip = false
+            e.pollen = true
+          end
         end
         e.part.Position = e.p
         list[i] = e
       end
       for _, t in ipairs(tpls) do t:Destroy() end
+      local splashes, splashI = {}, 0
+      if kind == "Rain" then
+        local tpl, _ = splashTemplate()
+        for i = 1, 40 do
+          local pt = mkPart(folder)
+          local g, c = mkBillboard(pt, tpl, 0.1, 0.05, 90)
+          g.Enabled = false
+          splashes[i] = {part = pt, gui = g, root = c, st = c:FindFirstChildOfClass("Frame"):FindFirstChildOfClass("UIStroke"), t = 1}
+        end
+        tpl:Destroy()
+      end
+      local rp = RaycastParams.new()
+      rp.FilterType = Enum.RaycastFilterType.Exclude
+      local lp = __S.Players.LocalPlayer
       return {
         update = function(dt, t, C)
+          local gust = math.sin(t * 0.23) * 0.5 + math.sin(t * 0.61 + 1.3) * 0.3
+          rp.FilterDescendantsInstances = {lp.Character, folder}
+          local casts = 0
           for _, e in ipairs(list) do
             local v = e.v
             local p = e.p + v * dt
-            if kind ~= "Rain" then
+            if kind == "Rain" then
+              p += Vector3.new(gust * 6 * dt, 0, 0)
+            else
               local s = math.sin(t * e.sway + e.ph)
-              p += Vector3.new(s * (kind == "Blossom" and 2.2 or 0.9) * dt, 0, math.cos(t * e.sway * 0.8 + e.ph) * 0.9 * dt)
+              local wind = gust * (kind == "Blossom" and 2.6 or 1.4)
+              p += Vector3.new((s * (kind == "Blossom" and 2.0 or 0.9) + wind) * dt, e.pollen and math.sin(t * 0.9 + e.ph) * 0.3 * dt or 0, math.cos(t * e.sway * 0.8 + e.ph) * 0.9 * dt)
               if e.flip then
                 e.root.Rotation = (e.root.Rotation + e.spin * 38 * dt) % 360
-                e.root.Size = UDim2.fromScale(math.max(0.22, math.abs(math.cos(t * e.fl + e.ph))), 1)
+                e.root.Size = UDim2.fromScale(math.max(0.2, math.abs(math.cos(t * e.fl + e.ph))), 1)
+              end
+              if e.pollen then
+                e.gui.Size = UDim2.fromScale(e.sz * (0.6 + 0.4 * math.abs(math.sin(t * 1.3 + e.ph))), e.sz * (0.6 + 0.4 * math.abs(math.sin(t * 1.3 + e.ph))))
               end
             end
-            p = wrapBox(p, C)
-            e.p = p
-            e.part.Position = p
+            local before = p.Y
+            local np = wrapBox(p, C)
+            if kind == "Rain" and np.Y > before + 10 and casts < 5 and math.random() < 0.35 then
+              casts += 1
+              local hit = Workspace:Raycast(Vector3.new(p.X, C.Y + 30, p.Z), Vector3.new(0, -90, 0), rp)
+              if hit then
+                splashI = splashI % #splashes + 1
+                local sp = splashes[splashI]
+                sp.part.Position = hit.Position + Vector3.new(0, 0.05, 0)
+                sp.t = 0
+                sp.gui.Enabled = true
+              end
+            end
+            e.p = np
+            e.part.Position = np
+          end
+          for _, sp in ipairs(splashes) do
+            if sp.t < 1 then
+              sp.t += dt / 0.4
+              local k = math.min(sp.t, 1)
+              sp.gui.Size = UDim2.fromScale(0.15 + k * 0.9, (0.15 + k * 0.9) * 0.4)
+              sp.st.Transparency = 0.3 + k * 0.7
+              if k >= 1 then sp.gui.Enabled = false end
+            end
           end
         end,
         destroy = function() end
@@ -71026,9 +71196,8 @@ do
     end
     local function buildAurora(folder)
       local anchor = mkPart(folder)
-      local N = 46
-      local beams = {}
-      for i = 1, N do
+      local green, teal, violet, pink, red = Color3.fromRGB(80, 255, 150), Color3.fromRGB(55, 215, 235), Color3.fromRGB(150, 100, 255), Color3.fromRGB(255, 110, 205), Color3.fromRGB(255, 70, 110)
+      local function mkBeam(w)
         local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
         a0.Parent, a1.Parent = anchor, anchor
         local b = Instance.new("Beam")
@@ -71037,61 +71206,161 @@ do
         b.LightEmission = 1
         b.LightInfluence = 0
         b.Segments = 1
-        b.Width0, b.Width1 = 62, 62
+        b.Width0, b.Width1 = w, w
         b.Parent = anchor
+        return b, a0, a1
+      end
+      local N, NR, NW = 46, 70, 16
+      local beams, rays, wisps = {}, {}, {}
+      for i = 1, N do
+        local b, a0, a1 = mkBeam(64)
         beams[i] = {b = b, a0 = a0, a1 = a1, ph = rnd(0, 6.28), az = (i / N - 0.5) * math.rad(290)}
       end
+      for i = 1, NR do
+        local b, a0, a1 = mkBeam(rnd(5, 11))
+        rays[i] = {b = b, a0 = a0, a1 = a1, ph = rnd(0, 6.28), az = rnd(-0.5, 0.5) * math.rad(290), sp = rnd(0.6, 1.8), h = rnd(0.7, 1.2)}
+      end
+      for i = 1, NW do
+        local b, a0, a1 = mkBeam(rnd(120, 190))
+        wisps[i] = {b = b, a0 = a0, a1 = a1, ph = rnd(0, 6.28), az = (i / NW - 0.5) * math.rad(300)}
+      end
       local stars = {}
-      for i = 1, 110 do
+      local function addStar(dir, size, col, sp)
         local s = Instance.new("Part")
         s.Anchored, s.CanCollide, s.CanQuery, s.CanTouch, s.CastShadow = true, false, false, false, false
         s.Shape = Enum.PartType.Ball
         s.Material = Enum.Material.Neon
-        s.Color = Color3.fromRGB(235, 245, 255)
-        local z = rnd(1.2, 3.2)
-        s.Size = Vector3.new(z, z, z)
+        s.Color = col
+        s.Size = Vector3.new(size, size, size)
         s.Parent = folder
+        stars[#stars + 1] = {p = s, dir = dir, ph = rnd(0, 6.28), sp = sp, base = rnd(0.1, 0.5)}
+      end
+      for i = 1, 160 do
         local u, w = rnd(-1, 1), rnd(0, 6.28)
         local r = math.sqrt(1 - u * u)
-        local dir = Vector3.new(r * math.cos(w), math.abs(u) * 0.8 + 0.15, r * math.sin(w)).Unit
-        stars[i] = {p = s, dir = dir, ph = rnd(0, 6.28), sp = rnd(0.8, 2.4)}
+        local dir = Vector3.new(r * math.cos(w), math.abs(u) * 0.8 + 0.12, r * math.sin(w)).Unit
+        local pick = math.random()
+        local col = pick < 0.6 and Color3.fromRGB(235, 245, 255) or (pick < 0.85 and Color3.fromRGB(190, 215, 255) or Color3.fromRGB(255, 235, 200))
+        addStar(dir, rnd(1.0, 3.4), col, rnd(0.8, 2.6))
       end
-      local green, teal, violet, pink = Color3.fromRGB(90, 255, 160), Color3.fromRGB(60, 215, 235), Color3.fromRGB(160, 110, 255), Color3.fromRGB(255, 120, 210)
+      local tilt = CFrame.Angles(0.9, 0.4, 0.3)
+      for i = 1, 120 do
+        local ang = rnd(0, 6.28)
+        local off = (math.random() + math.random() + math.random() - 1.5) * 0.12
+        local d = tilt:VectorToWorldSpace(Vector3.new(math.cos(ang) * math.cos(off), math.sin(off), math.sin(ang) * math.cos(off)))
+        if d.Y > 0.05 then addStar(d.Unit, rnd(0.6, 1.4), Color3.fromRGB(200, 215, 255), rnd(0.3, 0.9)) end
+      end
+      local shoot = {p = Instance.new("Part"), t = 99, nextT = rnd(3, 7)}
+      do
+        local s = shoot.p
+        s.Anchored, s.CanCollide, s.CanQuery, s.CanTouch, s.CastShadow = true, false, false, false, false
+        s.Shape = Enum.PartType.Ball
+        s.Material = Enum.Material.Neon
+        s.Color = Color3.new(1, 1, 1)
+        s.Size = Vector3.new(3, 3, 3)
+        s.Transparency = 1
+        s.Parent = folder
+        local t0, t1 = Instance.new("Attachment"), Instance.new("Attachment")
+        t0.Position, t1.Position = Vector3.new(0, 1.2, 0), Vector3.new(0, -1.2, 0)
+        t0.Parent, t1.Parent = s, s
+        local tr = Instance.new("Trail")
+        tr.Attachment0, tr.Attachment1 = t0, t1
+        tr.Lifetime = 0.7
+        tr.LightEmission = 1
+        tr.LightInfluence = 0
+        tr.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 200, 255))
+        tr.Transparency = NumberSequence.new(0, 1)
+        tr.WidthScale = NumberSequence.new(1, 0)
+        tr.Parent = s
+        shoot.tr = tr
+      end
+      local function noise(a, b) return math.noise(a, b, 3.7) end
       return {
         update = function(dt, t, C)
           anchor.Position = C
           for _, s in ipairs(stars) do
             s.p.Position = C + s.dir * 760
-            s.p.Transparency = 0.15 + 0.7 * math.abs(math.sin(t * s.sp + s.ph))
+            s.p.Transparency = s.base + (0.85 - s.base) * math.abs(math.sin(t * s.sp + s.ph)) * 0.8
           end
-          for i, o in ipairs(beams) do
+          shoot.nextT -= dt
+          if shoot.nextT <= 0 and shoot.t >= 1 then
+            shoot.t = 0
+            shoot.nextT = rnd(6, 14)
+            local az = rnd(0, 6.28)
+            shoot.a = Vector3.new(math.cos(az), rnd(0.35, 0.7), math.sin(az)).Unit * 700
+            shoot.b = shoot.a + Vector3.new(rnd(-1, 1), rnd(-0.6, -0.2), rnd(-1, 1)).Unit * 420
+          end
+          if shoot.t < 1 then
+            shoot.t += dt / 0.9
+            local k = math.min(shoot.t, 1)
+            shoot.p.Position = C + shoot.a:Lerp(shoot.b, k)
+            shoot.p.Transparency = 0.1 + 0.9 * math.abs(2 * k - 1) ^ 3
+            shoot.tr.Enabled = true
+          else
+            shoot.p.Transparency = 1
+            shoot.tr.Enabled = false
+          end
+          local function place(o, R, h0, h1, swayAmp)
             local az = o.az + math.sin(t * 0.07 + o.ph) * 0.04
-            local R = 430 + math.sin(t * 0.3 + o.ph) * 30
-            local sway = math.sin(t * 0.45 + i * 0.5) * 38 + math.sin(t * 0.18 + i * 0.21) * 26
+            local sway = math.sin(t * 0.45 + o.az * 7 + o.ph) * swayAmp + math.sin(t * 0.18 + o.az * 3) * swayAmp * 0.65
             local base = Vector3.new(math.sin(az) * R, 0, -math.cos(az) * R)
             local side = Vector3.new(math.cos(az), 0, math.sin(az))
             local pos = C + base + side * sway
+            o.a0.WorldPosition = pos + Vector3.new(0, h0, 0)
+            o.a1.WorldPosition = pos + Vector3.new(0, h1, 0) + side * (sway * 0.6)
+          end
+          local travel = t * 0.35
+          for i, o in ipairs(beams) do
+            local R = 430 + math.sin(t * 0.3 + o.ph) * 30
             local lo = 150 + math.sin(t * 0.33 + i * 0.4) * 30
             local hi = lo + 170 + math.sin(t * 0.27 + i * 0.6) * 55
-            o.a0.WorldPosition = pos + Vector3.new(0, lo, 0)
-            o.a1.WorldPosition = pos + Vector3.new(0, hi, 0) + side * (sway * 0.6)
-            local m = 0.5 + 0.5 * math.sin(t * 0.4 + i * 0.38)
+            place(o, R, lo, hi, 38)
+            local wave = 0.5 + 0.5 * math.sin(o.az * 4.5 - travel * 2.2)
             local env = 0.5 + 0.5 * math.sin(i / N * math.pi)
-            local a = 0.5 + 0.35 * (1 - m * env)
+            local shim = noise(t * 0.7, i * 0.37) * 0.12
+            local a = math.clamp(0.88 - wave * env * 0.5 + shim, 0.28, 0.96)
             o.b.Transparency = NumberSequence.new({
               NumberSequenceKeypoint.new(0, 1),
-              NumberSequenceKeypoint.new(0.12, a + 0.1),
-              NumberSequenceKeypoint.new(0.45, a),
-              NumberSequenceKeypoint.new(0.8, math.min(a + 0.25, 0.97)),
+              NumberSequenceKeypoint.new(0.05, math.max(a - 0.2, 0.1)),
+              NumberSequenceKeypoint.new(0.22, a + 0.05),
+              NumberSequenceKeypoint.new(0.55, math.min(a + 0.12, 0.97)),
+              NumberSequenceKeypoint.new(0.85, 0.985),
               NumberSequenceKeypoint.new(1, 1)
             })
             local s2 = 0.5 + 0.5 * math.sin(t * 0.2 + i * 0.3)
             o.b.Color = ColorSequence.new({
-              ColorSequenceKeypoint.new(0, green:Lerp(teal, s2 * 0.5)),
-              ColorSequenceKeypoint.new(0.45, teal:Lerp(green, 0.3 - s2 * 0.3)),
-              ColorSequenceKeypoint.new(0.8, violet:Lerp(teal, 0.2)),
-              ColorSequenceKeypoint.new(1, pink)
+              ColorSequenceKeypoint.new(0, green:Lerp(teal, s2 * 0.4)),
+              ColorSequenceKeypoint.new(0.3, green:Lerp(teal, 0.3 + s2 * 0.3)),
+              ColorSequenceKeypoint.new(0.62, teal:Lerp(violet, 0.5)),
+              ColorSequenceKeypoint.new(0.85, violet:Lerp(pink, s2 * 0.6)),
+              ColorSequenceKeypoint.new(1, red)
             })
+          end
+          for i, o in ipairs(rays) do
+            local R = 420 + math.sin(t * 0.4 + o.ph) * 20
+            local lo = 130 + math.sin(t * 0.5 + o.ph) * 25
+            place(o, R, lo, lo + 150 + 120 * o.h, 30)
+            local flick = 0.5 + 0.5 * noise(t * o.sp, o.ph * 10)
+            local a = math.clamp(0.9 - flick * 0.55, 0.3, 0.97)
+            o.b.Transparency = NumberSequence.new({
+              NumberSequenceKeypoint.new(0, 1),
+              NumberSequenceKeypoint.new(0.08, a),
+              NumberSequenceKeypoint.new(0.4, a + 0.05),
+              NumberSequenceKeypoint.new(1, 1)
+            })
+            o.b.Color = ColorSequence.new(green:Lerp(Color3.new(1, 1, 1), 0.4), teal)
+          end
+          for i, o in ipairs(wisps) do
+            local R = 500 + math.sin(t * 0.17 + o.ph) * 40
+            place(o, R, 300 + math.sin(t * 0.2 + o.ph) * 40, 560 + math.sin(t * 0.15 + o.ph) * 50, 60)
+            local a = 0.9 + 0.05 * math.sin(t * 0.3 + o.ph)
+            o.b.Transparency = NumberSequence.new({
+              NumberSequenceKeypoint.new(0, 1),
+              NumberSequenceKeypoint.new(0.3, a),
+              NumberSequenceKeypoint.new(0.7, a + 0.03),
+              NumberSequenceKeypoint.new(1, 1)
+            })
+            o.b.Color = ColorSequence.new(violet:Lerp(teal, 0.3), pink:Lerp(red, 0.4))
           end
         end,
         destroy = function() end
