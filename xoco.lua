@@ -10916,7 +10916,9 @@ do
         end, {aC, aD}), as(function()
           local a6 = {}
           for b, c in aG do
-            a6["Extra_" .. b] = c:RenderInternal({layoutOrder = 1 + b - 1, textOffsetY = aD})
+            if not c._inline then
+              a6["Extra_" .. b] = c:RenderInternal({layoutOrder = 1 + b - 1, textOffsetY = aD})
+            end
           end
           return a6
         end, {aG, aD})
@@ -16342,7 +16344,7 @@ do
             SearchView = at(ai, {Window = aw})
           }, aK)),
           UICorner = at("UICorner", {CornerRadius = UDim.new(0, 6)}),
-          UIStroke = at("UIStroke", {Color = az, Transparency = aT, Thickness = 1}),
+          --[[stroke removed]]
           SideDivider = at("Frame", {
             BackgroundColor3 = ay,
             Size = UDim2.new(0, 1, 1, 0),
@@ -16351,31 +16353,37 @@ do
           }),
           TopBar = at(topBar, {Window = aw}),
           TopLeft = at("Frame", {BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromOffset(140, 31)}, {
-            UIListLayout = at("UIListLayout", {
-              VerticalAlignment = Enum.VerticalAlignment.Bottom,
-              HorizontalAlignment = Enum.HorizontalAlignment.Center,
-              SortOrder = Enum.SortOrder.LayoutOrder,
-              FillDirection = Enum.FillDirection.Horizontal,
-              Padding = UDim.new(0, 6)
-            }),
             Logo = at("ImageLabel", {
               BackgroundTransparency = 1,
               BorderSizePixel = 0,
-              LayoutOrder = 1,
-              Size = UDim2.fromOffset(14, 14),
+              AnchorPoint = Vector2.new(0.5, 0.5),
+              Position = UDim2.new(0.5, 0, 0, 25),
+              Size = UDim2.fromOffset(56, 56),
+              ZIndex = 1,
               Image = af.Get("image", "swordlogo"),
-              ImageColor3 = aF
+              ImageColor3 = aF,
+              ImageTransparency = 0.6
             }),
             Title = at("TextLabel", {
               BackgroundTransparency = 1,
               BorderSizePixel = 0,
-              LayoutOrder = 2,
-              Text = "Xoco",
-              TextColor3 = aD,
+              AnchorPoint = Vector2.new(0.5, 1),
+              Position = UDim2.new(0.5, 0, 1, 0),
+              ZIndex = 2,
+              Text = "xoco",
+              TextColor3 = Color3.new(1, 1, 1),
               TextSize = 18,
               Size = UDim2.fromOffset(0, 14),
               FontFace = af.Get("font", "semi_bold"),
               AutomaticSize = Enum.AutomaticSize.X
+            }, {
+              Gradient = at("UIGradient", {
+                Color = ColorSequence.new({
+                  ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+                  ColorSequenceKeypoint.new(0.45, Color3.new(1, 1, 1)),
+                  ColorSequenceKeypoint.new(1, typeof(aF) == "Color3" and aF or Color3.fromRGB(110, 190, 255))
+                })
+              })
             })
           }),
           TabButtons = at("Frame", {
@@ -16815,9 +16823,25 @@ do
       local ak, al = aj.Section, aj.TextOffsetY
       local am, an = af(ak._elements), af(ak._headerAccessory)
       local ao, ap, aq, ar, as = ag(function()
-        local ao = {}
+        local ao, idx = {}, 0
+        local function emit(el, depth)
+          idx += 1
+          ao[idx] = el:Render(idx, {textOffsetY = al})
+          if depth < 4 and el._extras then
+            local okx, exs = pcall(a.g().peek, el._extras)
+            if okx and type(exs) == "table" then
+              for _, ex in pairs(exs) do
+                if ex._inline and ex._elements then
+                  for _, child in pairs(a.g().peek(ex._elements)) do
+                    emit(child, depth + 1)
+                  end
+                end
+              end
+            end
+          end
+        end
         for ap, aq in pairs(am) do
-          ao[ap] = aq:Render(ap, {textOffsetY = al})
+          emit(aq, 0)
         end
         return ao
       end, {am, al}), ag(function()
@@ -18698,6 +18722,7 @@ do
       am._elements = ai({})
       am._open = ai(false)
       am._showTitle = ai(false)
+      am._inline = true
       return am
     end
     function ak.AddElement(al, am, ...)
@@ -18705,6 +18730,11 @@ do
       if not an then return nil end
       local ao, ap = an(...), ah(al._elements)
       al._elements(ac.Array.insert(ap, #ap + 1, ao))
+      local pe = al._parentEl
+      if pe and pe._state then
+        local st = ah(pe._state)
+        if type(st) == "boolean" and ao.SetVisible then pcall(ao.SetVisible, ao, st) end
+      end
       return ao
     end
     function ak.Open(al, am)
@@ -26049,9 +26079,9 @@ do
         bar = Color3.fromRGB(34, 43, 50),
         bombFlash = Color3.fromRGB(255, 64, 64),
         danger = Color3.fromRGB(238, 92, 106),
-        good = Color3.fromRGB(54, 222, 168),
+        good = Color3.fromRGB(110, 190, 255),
         image = Color3.fromRGB(166, 179, 188),
-        neutral = Color3.fromRGB(70, 220, 176),
+        neutral = Color3.fromRGB(110, 190, 255),
         shadow = {(Color3.fromRGB(0, 0, 0)), 0.46},
         stroke = {(Color3.fromRGB(42, 53, 61)), 0.52},
         text = Color3.fromRGB(184, 195, 202),
@@ -26065,7 +26095,7 @@ do
         cardImageBg = Color3.fromRGB(10, 14, 17),
         cardSkinName = Color3.fromRGB(232, 240, 244),
         cardWeaponName = Color3.fromRGB(124, 138, 148),
-        tabIndicator = Color3.fromRGB(70, 220, 176),
+        tabIndicator = Color3.fromRGB(110, 190, 255),
         customWrap = Color3.fromRGB(159, 111, 255),
         rarity = ab
       },
@@ -26081,15 +26111,15 @@ do
       },
       toast = {
         background = {(Color3.fromRGB(13, 18, 22)), 0.08},
-        stroke = {(Color3.fromRGB(44, 94, 82)), 0.62},
+        stroke = {(Color3.fromRGB(50, 90, 140)), 0.62},
         shadow = {(Color3.fromRGB(0, 0, 0)), 0.48},
         text = Color3.fromRGB(196, 206, 212),
         accent = Color3.fromRGB(110, 190, 255),
-        highlight = Color3.fromRGB(124, 246, 202)
+        highlight = Color3.fromRGB(150, 210, 255)
       },
       status = {
         danger = Color3.fromRGB(238, 92, 106),
-        good = Color3.fromRGB(54, 222, 168),
+        good = Color3.fromRGB(110, 190, 255),
         neutral = Color3.fromRGB(148, 162, 172),
         placeholder = Color3.fromRGB(94, 108, 118),
         warning = Color3.fromRGB(235, 184, 92)
@@ -26101,28 +26131,28 @@ do
         stroke = Color3.fromRGB(39, 49, 57),
         text = Color3.fromRGB(202, 212, 218),
         title = Color3.fromRGB(232, 240, 244),
-        tipIcon = Color3.fromRGB(54, 222, 168)
+        tipIcon = Color3.fromRGB(110, 190, 255)
       },
       window = {
         background = Color3.fromRGB(13, 18, 22),
-        divider = Color3.fromRGB(28, 36, 42),
+        divider = Color3.fromRGB(28, 42, 60),
         logo = Color3.fromRGB(110, 190, 255),
         searchMuted = Color3.fromRGB(100, 114, 124),
         shadow = {(Color3.fromRGB(3, 5, 7)), 0.54},
         sidebar = Color3.fromRGB(9, 13, 16),
-        stroke = Color3.fromRGB(34, 43, 50),
-        tabHeading = Color3.fromRGB(100, 114, 124),
-        tabIcon = Color3.fromRGB(166, 179, 188),
+        stroke = Color3.fromRGB(36, 52, 74),
+        tabHeading = Color3.fromRGB(96, 130, 170),
+        tabIcon = Color3.fromRGB(150, 190, 235),
         tabLabel = Color3.fromRGB(166, 179, 188),
-        tabLabelSelected = Color3.fromRGB(226, 255, 246),
-        tabStroke = Color3.fromRGB(39, 49, 57),
+        tabLabelSelected = Color3.fromRGB(190, 225, 255),
+        tabStroke = Color3.fromRGB(39, 56, 78),
         tabSurface = Color3.fromRGB(22, 29, 35),
         title = Color3.fromRGB(232, 240, 244),
         toolbar = Color3.fromRGB(11, 16, 20),
         section = {
           background = Color3.fromRGB(22, 29, 35),
           stroke = Color3.fromRGB(36, 46, 54),
-          text = Color3.fromRGB(100, 114, 124)
+          text = Color3.fromRGB(96, 130, 170)
         },
         element = {
           accent = Color3.fromRGB(80, 150, 230),
@@ -26140,13 +26170,13 @@ do
           panel = Color3.fromRGB(19, 25, 30),
           panelStroke = Color3.fromRGB(36, 46, 54),
           rowHover = Color3.fromRGB(255, 255, 255),
-          scrollThumb = Color3.fromRGB(44, 138, 108),
+          scrollThumb = Color3.fromRGB(60, 120, 190),
           surface = Color3.fromRGB(30, 38, 45),
           surfaceStroke = Color3.fromRGB(42, 53, 61),
           text = Color3.fromRGB(174, 186, 194),
           textActive = Color3.fromRGB(228, 236, 240),
-          thumb = Color3.fromRGB(54, 148, 116),
-          thumbActive = Color3.fromRGB(224, 255, 244),
+          thumb = Color3.fromRGB(70, 130, 200),
+          thumbActive = Color3.fromRGB(214, 236, 255),
           thumbHighlight = Color3.fromRGB(255, 255, 255),
           thumbStroke = Color3.fromRGB(10, 14, 17)
         }
@@ -29865,72 +29895,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af = a.g(), a.cb(), a.S(), a.F(), a.cc(), a.cn()
-    local ag, ah = aa.subscribe, aa.peek
-    local function statusLabel(ai)
-      if ai.status == "error" then return string.format("%s — error", tostring(ai.name)) end
-      return ai.name
-    end
-    return function(ai)
-      local aj = ab.GetMainWindow()
-      if not aj then return end
-      local ak = aj:GetTabGroup("COMMON")
-      if not ak then return end
-      local al = ae.add(ak:AddTab("Luau", (ac.Get("image", "file")), {containers = 1}), {kind = "tab"})
-      local am = al:AddSection("SCRIPTS", 1)
-      local an = (am:AddElement("List", "Script"))
-      an:SetEmptyText("No scripts found")
-      an:SetMaxHeight(260)
-      local function toItems()
-        local ao = {}
-        for ap, aq in pairs(ah(af.scripts)) do
-          local ar
-          if aq.status == "error" then
-            ar = "trash"
-          elseif aq.status == "discovered" then
-            ar = "file"
-          else
-            ar = "checkmark"
-          end
-          ao[#ao + 1] = {id = ap, name = statusLabel(aq), icon = ac.Get("image", ar)}
-        end
-        table.sort(ao, function(ap, aq)
-          return ap.id < aq.id
-        end)
-        return ao
-      end
-      local function refresh()
-        an:SetItems(toItems())
-      end
-      ag(af.scripts, refresh)
-      refresh()
-      local ao = (am:AddElement("Button", "Load", ac.Get("image", "load")))
-      ao:OnClick(function()
-        local ap = an:GetSelected()
-        if not ap then return end
-        ai.LoadByName(ap)
-      end)
-      local ap = (ao:Combine("Unload"))
-      ap:SetIcon(ac.Get("image", "unload"))
-      ap:OnClick(function()
-        local aq = an:GetSelected()
-        if not aq then return end
-        ai.Unload(aq)
-      end)
-      local aq = al:AddSection("SETTINGS", 1)
-      local ar = (aq:AddElement("Toggle", "Developer Mode", ah(ad.developerMode)))
-      ar:SetBindable(false)
-      ar:SetTip({
-        title = "Developer Mode",
-        body = "Enables extra features for debugging and Luau development. Right-click any element to copy its ID."
-      })
-      ag(ar._state, function(as)
-        ad.SetDeveloperMode(as)
-      end)
-      ag(ad.developerMode, function(as)
-        if ah(ar._state) ~= as then ar._state(as) end
-      end)
-    end
+    return function() end
   end
   function a.cA()
     local aa = a.cache.cA
@@ -31170,129 +31135,7 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae = a.f(), a.e(), a.cb(), a.S(), a.cc()
-    a.ad()
-    a.bC()
-    local ah, ai, aj, ak, al, am, an = a.H(), a.cG(), a.O(), (cloneref(game:GetService("Players"))), (cloneref(game:GetService("TeleportService"))), aa.createElement, ab.useAtom
-    local function pingColorAtom(aq)
-      local ar = ah.colors.status
-      if aq == nil then return ar.neutral end
-      if aq <= 80 then return ar.good end
-      if aq <= 150 then return ar.warning end
-      return ar.danger
-    end
-    local function formatPlayers(aq, ar)
-      local as, at = tonumber(aq) or 0, tonumber(ar.maxPlayers) or 0
-      return string.format("%d / %d", as, at)
-    end
-    local function formatPing(aq)
-      local ar = tonumber(aq)
-      if not ar then return "—" end
-      return string.format("%d ms", math.floor(ar))
-    end
-    local function formatFps(aq)
-      local ar = tonumber(aq)
-      if not ar then return "—" end
-      return tostring(math.floor(ar))
-    end
-    local function formatServerId(aq)
-      local ar = tostring(aq or "")
-      if #ar <= 12 then return ar end
-      return string.sub(ar, 1, 8) .. "…"
-    end
-    local function PingText(aq)
-      local ar = tonumber(aq.Value)
-      local as = an(pingColorAtom(ar))
-      return am("TextLabel", {
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        FontFace = ad.Get("font", "semi_bold"),
-        TextColor3 = as,
-        TextSize = 12,
-        Text = formatPing(aq.Value),
-        TextXAlignment = Enum.TextXAlignment.Center,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        TextTruncate = Enum.TextTruncate.AtEnd,
-        Size = UDim2.fromScale(1, 1)
-      })
-    end
-    local function renderPing(aq, ar)
-      return am(PingText, {Value = ar})
-    end
-    local function joinServer(aq)
-      if not aq or aq == "" then return end
-      local ar = ak.LocalPlayer
-      if not ar then return end
-      pcall(function()
-        al:TeleportToPlaceInstance(game.PlaceId, aq, ar)
-      end)
-    end
-    return function(aq)
-      local ar = ac.GetMainWindow()
-      if not ar then return end
-      local as = ar:GetTabGroup("COMMON")
-      if not as then return end
-      local at = ae.add(as:AddTab("Servers", (ad.Get("image", "server")), {containers = 1}), {kind = "tab"})
-      local au, av = at:AddSection("SERVERS", 1), {
-        {
-          id = "id",
-          name = "Server",
-          weight = 3,
-          align = "left",
-          formatter = function(av)
-            return formatServerId(av)
-          end
-        },
-        {
-          id = "playing",
-          name = "Players",
-          weight = 2,
-          align = "center",
-          formatter = formatPlayers
-        },
-        {
-          id = "ping",
-          name = "Ping",
-          weight = 1.4,
-          align = "center",
-          renderer = renderPing
-        },
-        {
-          id = "fps",
-          name = "FPS",
-          weight = 1.4,
-          align = "center",
-          formatter = formatFps
-        }
-      }
-      local aw = (au:AddElement("Table", "Servers", av))
-      aw:SetRowKey("id")
-      aw:SetEmptyText("No servers found")
-      aw:SetLoadingText("Fetching servers...")
-      aw:SetMaxHeight(360)
-      aw:SetDataSource(ai.makeSource(game.PlaceId))
-      local ax = (au:AddElement("Button", "Join Server"))
-      ax:SetIcon((ad.Get("image", "join")))
-      local ay, az = ax:Combine("Copy Join Link", ad.Get("image", "copy_link")), au:AddElement("Button", "Refresh")
-      az:SetIcon((ad.Get("image", "refresh")))
-      local function joinSelected()
-        local aA = aw:GetSelectedRow()
-        if not aA then return end
-        joinServer(tostring(aA.id))
-      end
-      ax:OnClick(joinSelected)
-      ay:OnClick(function()
-        local aA = aw:GetSelectedRow()
-        if not aA then return end
-        local aB = tostring(aA.id)
-        setclipboard(string.format("roblox://placeId=%s&gameInstanceId=%s", tostring(game.PlaceId), tostring(aB)))
-        aj.Push({title = "Copied join link", subtext = formatServerId(aB), icon = "copy", duration = 2})
-      end)
-      az:OnClick(function()
-        aw:Refresh()
-      end)
-      aw:Reload()
-    end
+    return function() end
   end
   function a.cH()
     local aa = a.cache.cH
@@ -32348,18 +32191,8 @@ do
 end
 do
   local function __modImpl()
-    local aa, ab, ac, ad, ae, af, ag = a.cb(), a.S(), a.cc(), a.cJ(), a.cM(), a.cP(), {}
-    function ag.new()
-      ad.Load()
-      local ah = aa.GetMainWindow()
-      if not ah then return ag end
-      local ai = ah:GetTabGroup("COMMON")
-      if not ai then return ag end
-      local aj = ac.add(ai:AddTab("Players", (ab.Get("image", "person")), {containers = 1}), {kind = "tab"})
-      af(aj)
-      ae(aj)
-      return ag
-    end
+    local ag = {}
+    function ag.new() return ag end
     function ag.Destroy() end
     return ag
   end
@@ -38113,6 +37946,16 @@ do
       local ap = ao or an or ""
       local aq = am._host:AddElement("Submenu", ap)
       if an then am._elements[an] = aq end
+      local pe = am._host
+      if aq and pe and pe._state then
+        aq._parentEl = pe
+        ai(pe._state, function(v)
+          if type(v) ~= "boolean" then return end
+          for _, c in pairs(aj(aq._elements)) do
+            if c.SetVisible then pcall(c.SetVisible, c, v) end
+          end
+        end)
+      end
       return aq
     end
     function al.AssetPicker(am, an, ao, ap)
@@ -62189,7 +62032,7 @@ do
           Size = UDim2.fromScale(1, 1),
           ZIndex = 1
         }, {
-          UICorner = az("UICorner", {CornerRadius = UDim.new(0, 6)}),
+          UICorner = az("UICorner", {CornerRadius = UDim.new(0, 9)}),
           UIStroke = az("UIStroke", {
             Color = a2,
             Transparency = a3,
@@ -62203,13 +62046,13 @@ do
             ClipsDescendants = true,
             ZIndex = 1
           }, {
-            UICorner = az("UICorner", {CornerRadius = UDim.new(0, 6)}),
+            UICorner = az("UICorner", {CornerRadius = UDim.new(0, 9)}),
             BottomCover = az("Frame", {
               BackgroundColor3 = a5,
               BorderSizePixel = 0,
               AnchorPoint = Vector2.new(0, 1),
               Position = UDim2.fromScale(0, 1),
-              Size = UDim2.new(1, 0, 0, 6),
+              Size = UDim2.new(1, 0, 0, 9),
               ZIndex = 1
             }),
             Icon = az("ImageLabel", {
@@ -64496,6 +64339,21 @@ do
         return aS
       end, {aS, aP}), aK and string.format("%s - %s (%s)", tostring(aK), tostring(aL), tostring(#aR)) or "Select a weapon"
       local a0, a1 = not aO and "Loading inventory..." or aZ and string.format("Equipped: %s", tostring(aZ)) or "Nothing equipped", az + aB + aA + aC * 3
+      local btns, extraW = aJ, 0
+      if aL ~= "Skin" and aS then
+        btns = {
+          aJ[1],
+          aJ[2],
+          {
+            Label = "Apply to All Weapons",
+            Width = 140,
+            OnClick = function()
+              af.ApplyToAll(aL, aS)
+            end
+          }
+        }
+        extraW = 146
+      end
       return aw("Frame", {BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1)}, {
         Sidebar = aw("Frame", {
           BackgroundTransparency = 1,
@@ -64542,11 +64400,11 @@ do
             Size = UDim2.new(1, 0, 0, aB)
           }, {
             UIPadding = aw("UIPadding", {PaddingLeft = UDim.new(0, aD), PaddingRight = UDim.new(0, aD)}),
-            Actions = aw(ak, {Buttons = aJ}),
+            Actions = aw(ak, {Buttons = btns}),
             SearchBox = aw(an, {
               Atom = ad.inventorySearch,
               Placeholder = "Search...",
-              Size = UDim2.new(1, -(aH + aE), 1, 0),
+              Size = UDim2.new(1, -(aH + aE + extraW), 1, 0),
               Position = UDim2.fromOffset(0, 5)
             })
           }),
