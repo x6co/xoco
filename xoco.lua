@@ -57614,6 +57614,282 @@ do
         aV._pendingShot = nil
       end
     end
+    local meshFitCache = setmetatable({}, {__mode = "k"})
+    local meshFitInc = RaycastParams.new()
+    meshFitInc.FilterType = Enum.RaycastFilterType.Include
+    meshFitInc.IgnoreWater = true
+    local meshFracs = {0, 0.2, 0.35, 0.5, 0.65, 0.8}
+    local function uprightFrame(part)
+      local cf, size = part.CFrame, part.Size
+      local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+      local ar_, au_, al_ = math.abs(r.Y), math.abs(u.Y), math.abs(l.Y)
+      local up = (au_ >= ar_ and au_ >= al_) and u or ((ar_ >= al_) and r or l)
+      local fwd = (au_ >= ar_ and au_ >= al_) and l or u
+      local flat = Vector3.new(fwd.X, 0, fwd.Z)
+      flat = flat.Magnitude < 0.05 and Vector3.xAxis or flat.Unit
+      local fr = CFrame.fromMatrix(cf.Position, flat, Vector3.yAxis)
+      local h = size * 0.5
+      local x, y, z = fr.RightVector, fr.UpVector, fr.LookVector
+      local ext = Vector3.new(
+        math.abs(x:Dot(r)) * h.X + math.abs(x:Dot(u)) * h.Y + math.abs(x:Dot(l)) * h.Z,
+        math.abs(y:Dot(r)) * h.X + math.abs(y:Dot(u)) * h.Y + math.abs(y:Dot(l)) * h.Z,
+        math.abs(z:Dot(r)) * h.X + math.abs(z:Dot(u)) * h.Y + math.abs(z:Dot(l)) * h.Z
+      )
+      return fr, ext
+    end
+    local function meshPartOk(part)
+      local cn = part.ClassName
+      if cn == "Part" then
+        if part.Shape == Enum.PartType.Block then return false end
+        local nm = part.Name
+        if nm:find("Stair", 1, true) or nm:find("Ramp", 1, true) or nm:find("Slope", 1, true) then return false end
+      elseif cn ~= "MeshPart" and cn ~= "UnionOperation" then
+        return false
+      end
+      if not part.Anchored or not part.CanQuery then return false end
+      local _, e = uprightFrame(part)
+      if e.X > 80 or e.Z > 80 or e.Y > 150 or e.X < 1 or e.Z < 1 or e.Y < 1.5 then return false end
+      return true
+    end
+    local function fitMesh(part)
+      local fr, ext = uprightFrame(part)
+      meshFitInc.FilterDescendantsInstances = {part}
+      local function rc(lo, ld)
+        local h = workspace:Raycast(fr:PointToWorldSpace(lo), fr:VectorToWorldSpace(ld), meshFitInc)
+        return h and fr:PointToObjectSpace(h.Position) or nil
+      end
+      local hs = {-0.4 * ext.Y, 0, 0.4 * ext.Y}
+      local v4, v5, bestA = nil, nil, 0
+      for pass = 1, 2 do
+        local major = pass == 1
+        local e1 = major and ext.X or ext.Z
+        local e2 = major and ext.Z or ext.X
+        local lim = math.huge
+        for _, fr0 in ipairs(meshFracs) do
+          local m = math.huge
+          for sg = -1, 1, 2 do
+            local along = fr0 * e2 * sg
+            for _, hy in ipairs(hs) do
+              for sd = -1, 1, 2 do
+                local o, d
+                if major then
+                  o = Vector3.new(sd * (e1 + 1), hy, along)
+                  d = Vector3.new(-sd * (e1 + 1), 0, 0)
+                else
+                  o = Vector3.new(along, hy, sd * (e1 + 1))
+                  d = Vector3.new(0, 0, -sd * (e1 + 1))
+                end
+                local r = rc(o, d)
+                local dist = r and math.abs(major and r.X or r.Z) or 0
+                if dist < m then m = dist end
+              end
+            end
+            if fr0 == 0 then break end
+          end
+          if m < lim then lim = m end
+          local half1, half2 = lim - 0.05, fr0 * e2
+          if half1 >= 1.2 and half2 >= 1.2 and bestA < half1 * half2 then
+            bestA = half1 * half2
+            if major then v4, v5 = half1, half2 else v4, v5 = half2, half1 end
+          end
+        end
+      end
+      if not v4 then return nil end
+      local top, bot = math.huge, -math.huge
+      for i = 0, 4 do
+        local x = i == 0 and 0 or ((i % 2 == 1) and v4 or -v4)
+        local z = i == 0 and 0 or ((i <= 2) and v5 or -v5)
+        local a1 = rc(Vector3.new(x, ext.Y + 1, z), Vector3.new(0, -(ext.Y * 2 + 2), 0))
+        local a2 = rc(Vector3.new(x, -ext.Y - 1, z), Vector3.new(0, ext.Y * 2 + 2, 0))
+        if not a1 or not a2 then return nil end
+        if a1.Y < top then top = a1.Y end
+        if a2.Y > bot then bot = a2.Y end
+      end
+      local t, b = top - 0.05, bot + 0.05
+      if t - b < 3 then return nil end
+      local mid = (t + b) * 0.5
+      local c = Vector3.new(0, mid, 0)
+      if rc(c, Vector3.new(v4, 0, 0)) or rc(c, Vector3.new(-v4, 0, 0)) or rc(c, Vector3.new(0, 0, v5)) or rc(c, Vector3.new(0, 0, -v5))
+        or rc(c, Vector3.new(0, t - mid, 0)) or rc(c, Vector3.new(0, b - mid, 0)) then
+        return nil
+      end
+      return fr * CFrame.new(c), Vector3.new(v4, (t - b) * 0.5, v5)
+    end
+    local function getMeshBox(part, budget)
+      local e = meshFitCache[part]
+      local cf, sz = part.CFrame, part.Size
+      if e and e.cf == cf and e.sz == sz then return e.box, e.half end
+      if budget.n <= 0 then return nil, nil, true end
+      budget.n = budget.n - 1
+      local box, half = nil, nil
+      if meshPartOk(part) then box, half = fitMesh(part) end
+      meshFitCache[part] = {cf = cf, sz = sz, box = box, half = half}
+      return box, half
+    end
+    local zoneState = {sig = nil, z = nil, t = -1e9}
+    local function zoneHas(z, p)
+      local l = z.cf:PointToObjectSpace(p)
+      local h = z.half
+      return math.abs(l.X) <= h.X and math.abs(l.Y) <= h.Y and math.abs(l.Z) <= h.Z
+    end
+    local function safeHas(list, p, m)
+      for i = 1, #list do
+        local z = list[i]
+        local l = z.cf:PointToObjectSpace(p)
+        local h = z.half
+        if math.abs(l.X) <= h.X - m and math.abs(l.Y) <= h.Y - m and math.abs(l.Z) <= h.Z - m then return true end
+      end
+      return false
+    end
+    local function segBlocked(walls, a, b)
+      local dx, dz, y = b.X - a.X, b.Z - a.Z, a.Y
+      for i = 1, #walls do
+        local w = walls[i]
+        if y >= w.ylo and y <= w.yhi then
+          local ox, oz = a.X - w.cx, a.Z - w.cz
+          local u0, v0 = ox * w.rx + oz * w.rz, ox * w.lx + oz * w.lz
+          local du, dv = dx * w.rx + dz * w.rz, dx * w.lx + dz * w.lz
+          local t0, t1, ok = 0, 1, true
+          if math.abs(du) < 1e-9 then
+            if math.abs(u0) > w.hx then ok = false end
+          else
+            local ta, tb = (-w.hx - u0) / du, (w.hx - u0) / du
+            if ta > tb then ta, tb = tb, ta end
+            t0, t1 = math.max(t0, ta), math.min(t1, tb)
+          end
+          if ok then
+            if math.abs(dv) < 1e-9 then
+              if math.abs(v0) > w.hz then ok = false end
+            else
+              local ta, tb = (-w.hz - v0) / dv, (w.hz - v0) / dv
+              if ta > tb then ta, tb = tb, ta end
+              t0, t1 = math.max(t0, ta), math.min(t1, tb)
+            end
+          end
+          if ok and t0 <= t1 then return true end
+        end
+      end
+      return false
+    end
+    local function buildZones(roots)
+      local Z = {walls = {}, kills = {}, bounds = {}, outs = {}, spawns = {}, safe = {}}
+      for _, root in ipairs(roots) do
+        local bar = root:FindFirstChild("Barriers")
+        if bar then
+          for _, d in ipairs(bar:GetDescendants()) do
+            if d:IsA("BasePart") then
+              local nm, cf, sz = d.Name, d.CFrame, d.Size
+              if nm:find("Kill", 1, true) then
+                Z.kills[#Z.kills + 1] = {cf = cf, half = sz * 0.5}
+              elseif nm == "OOB" then
+                Z.bounds[#Z.bounds + 1] = {cf = cf, half = sz * 0.5}
+              elseif nm == "OOBSafe" then
+                Z.safe[#Z.safe + 1] = {cf = cf, half = sz * 0.5}
+              elseif not nm:find("OOB", 1, true) and d.CanCollide and math.abs(cf.UpVector.Y) >= 0.98 then
+                Z.walls[#Z.walls + 1] = {
+                  cx = cf.X, cz = cf.Z, rx = cf.RightVector.X, rz = cf.RightVector.Z,
+                  lx = cf.LookVector.X, lz = cf.LookVector.Z, hx = sz.X * 0.5, hz = sz.Z * 0.5,
+                  ylo = cf.Y - sz.Y * 0.5, yhi = cf.Y + sz.Y * 0.5
+                }
+              end
+            end
+          end
+        end
+        local sp = root:FindFirstChild("Spawns")
+        if sp then
+          for _, d in ipairs(sp:GetDescendants()) do
+            if d:IsA("BasePart") then Z.spawns[#Z.spawns + 1] = d.Position end
+          end
+        end
+      end
+      local up3 = Vector3.new(0, 3, 0)
+      if #Z.bounds > 0 and #Z.spawns > 0 then
+        local inside = false
+        for _, sp in ipairs(Z.spawns) do
+          for _, b in ipairs(Z.bounds) do
+            if zoneHas(b, sp + up3) then inside = true break end
+          end
+          if inside then break end
+        end
+        if not inside then Z.outs, Z.bounds = Z.bounds, {} end
+      end
+      if #Z.safe > 0 and #Z.spawns > 0 then
+        local ok = false
+        for _, sp in ipairs(Z.spawns) do
+          if safeHas(Z.safe, sp + up3, 0) then ok = true break end
+        end
+        if not ok then Z.safe = {} end
+      end
+      return Z
+    end
+    local function getZones()
+      local now = os.clock()
+      if zoneState.z and now - zoneState.t < 3 then return zoneState.z end
+      zoneState.t = now
+      local roots, sig = {}, ""
+      for _, c in ipairs(workspace:GetChildren()) do
+        if c:FindFirstChild("Barriers") or c:FindFirstChild("Spawns") then
+          roots[#roots + 1] = c
+          sig = sig .. c.Name .. ":" .. #c:GetDescendants() .. ";"
+        end
+      end
+      if sig ~= zoneState.sig then
+        zoneState.sig = sig
+        zoneState.z = #roots > 0 and buildZones(roots) or nil
+      end
+      return zoneState.z
+    end
+    local function inPlay(Z, p)
+      if not Z then return true end
+      if #Z.safe > 0 then return safeHas(Z.safe, p, 0) end
+      if #Z.walls == 0 or #Z.spawns == 0 then return true end
+      for _, sp in ipairs(Z.spawns) do
+        if not segBlocked(Z.walls, p, sp) then return true end
+      end
+      return false
+    end
+    local function sitValid(Z, spot, rot, bmin, bmax)
+      if not Z then return true end
+      if not inPlay(Z, spot) then return false end
+      if #Z.kills == 0 and #Z.bounds == 0 and #Z.safe == 0 and #Z.outs == 0 then return true end
+      local cf = CFrame.new(spot) * (rot or CFrame.identity)
+      for i = 0, 7 do
+        local x = (i % 2 == 0) and bmin.X or bmax.X
+        local y = (math.floor(i / 2) % 2 == 0) and bmin.Y or bmax.Y
+        local zz = (math.floor(i / 4) % 2 == 0) and bmin.Z or bmax.Z
+        local pt = cf:PointToWorldSpace(Vector3.new(x, y, zz))
+        for _, k in ipairs(Z.kills) do if zoneHas(k, pt) then return false end end
+        for _, k in ipairs(Z.outs) do if zoneHas(k, pt) then return false end end
+        if #Z.safe > 0 and not safeHas(Z.safe, pt, 0.3) then return false end
+        if #Z.bounds > 0 then
+          local okb = false
+          for _, b in ipairs(Z.bounds) do if zoneHas(b, pt) then okb = true break end end
+          if not okb then return false end
+        end
+      end
+      return true
+    end
+    local function losClear(o, target, baseFilt, targetChar)
+      local d = target - o
+      if d.Magnitude < 0.2 then return true end
+      local f = {}
+      for i = 1, #baseFilt do f[i] = baseFilt[i] end
+      local okq, near = pcall(function() return workspace:GetPartBoundsInRadius(o, 0.4) end)
+      if okq and near then
+        for _, q in ipairs(near) do
+          local l = q.CFrame:PointToObjectSpace(o)
+          local h = q.Size * 0.5
+          if math.abs(l.X) <= h.X and math.abs(l.Y) <= h.Y and math.abs(l.Z) <= h.Z then f[#f + 1] = q end
+        end
+      end
+      local lp = RaycastParams.new()
+      lp.FilterType = Enum.RaycastFilterType.Exclude
+      lp.IgnoreWater = true
+      lp.FilterDescendantsInstances = f
+      local r = workspace:Raycast(o, d, lp)
+      if not r then return true end
+      return targetChar ~= nil and r.Instance:IsDescendantOf(targetChar)
+    end
     function aT._wallSpot(aV, P, targetChar)
       local RC = getgenv().__xoco_rage or {}
       local now = os.clock()
@@ -57632,20 +57908,27 @@ do
       local inc = RaycastParams.new()
       inc.FilterType = Enum.RaycastFilterType.Include
       local best, bestScore
+      local fitBudget = {n = 3}
+      local ZN = getZones()
       local BMIN, BMAX = Vector3.new(-1.25, -3.25, -0.95), Vector3.new(1.25, 2.85, 0.95)
       local function consider(o, dir, horiz)
         local hit = workspace:Raycast(o, dir * range, rp)
         if not hit then return end
         local part = hit.Instance
         if not (part.CanCollide and part.Transparency < 1) then return end
-        if stick < 0 and part:IsA("Part") and part.Shape == Enum.PartType.Block then
+        local isBlk = part:IsA("Part") and part.Shape == Enum.PartType.Block
+        local mcf, mhs
+        if stick < 0 and not isBlk then
+          mcf, mhs = getMeshBox(part, fitBudget)
+        end
+        if stick < 0 and (isBlk or mcf) then
           local lookDir = Vector3.new(-dir.X, 0, -dir.Z)
           if lookDir.Magnitude < 0.05 then lookDir = Vector3.new(P.X - hit.Position.X, 0, P.Z - hit.Position.Z) end
           if lookDir.Magnitude < 0.05 then lookDir = Vector3.zAxis end
           local rot = CFrame.lookAt(Vector3.zero, lookDir.Unit)
           if RC.wallFlip then rot = rot * CFrame.Angles(0, 0, math.pi) end
-          local cf = part.CFrame
-          local hs = part.Size * 0.5
+          local cf = isBlk and part.CFrame or mcf
+          local hs = isBlk and part.Size * 0.5 or mhs
           local R = cf.Rotation:Inverse() * rot
           local ctr, e = (BMIN + BMAX) * 0.5, (BMAX - BMIN) * 0.5
           local cOff = R:VectorToWorldSpace(ctr)
@@ -57664,7 +57947,8 @@ do
           loc = Vector3.new(math.clamp(loc.X, lo.X, hi.X), math.clamp(loc.Y, lo.Y, hi.Y), math.clamp(loc.Z, lo.Z, hi.Z))
           local spot = cf:PointToWorldSpace(loc)
           local orig = hit.Position - dir * 0.15
-          if workspace:Raycast(orig, P - orig, rp) ~= nil then return end
+          if not losClear(orig, P, filt, targetChar) then return end
+          if not sitValid(ZN, spot, rot, BMIN, BMAX) then return end
           local dist = (hit.Position - P).Magnitude
           if not bestScore or dist < bestScore then
             bestScore, best = dist, {spot, orig, rot}
@@ -57685,7 +57969,8 @@ do
         end
         local spot = horiz and Vector3.new(inside.X, P.Y + hgt, inside.Z) or inside
         local orig = hit.Position - dir * 0.15
-        if workspace:Raycast(orig, P - orig, rp) ~= nil then return end
+        if not losClear(orig, P, filt, targetChar) then return end
+        if not sitValid(ZN, spot, nil, BMIN, BMAX) then return end
         local score = RC.wallFlip and -dist or dist
         score = score - math.min(thick, 4) * 0.5
         if not bestScore or score < bestScore then
@@ -57698,16 +57983,6 @@ do
           local ang = i / N * math.pi * 2
           consider(P + Vector3.new(0, dy, 0), Vector3.new(math.cos(ang), 0, math.sin(ang)), true)
         end
-      end
-      if not best then
-        for _, pitch in ipairs({0.6, -0.6}) do
-          for i = 0, 15 do
-            local ang = i / 16 * math.pi * 2
-            consider(P, Vector3.new(math.cos(ang) * math.cos(pitch), math.sin(pitch), math.sin(ang) * math.cos(pitch)), false)
-          end
-        end
-        consider(P, Vector3.yAxis, false)
-        consider(P, -Vector3.yAxis, false)
       end
       local p2, orig, wrot
       if best then
@@ -71651,7 +71926,7 @@ do
       local iconHolder = Instance.new("Frame")
       iconHolder.LayoutOrder = 1
       iconHolder.Size = UDim2.fromOffset(30, 30)
-      iconHolder.BackgroundTransparency = 0.75
+      iconHolder.BackgroundTransparency = 1
       iconHolder.BorderSizePixel = 0
       iconHolder.Parent = row
       local ic = Instance.new("UICorner")
@@ -71697,14 +71972,6 @@ do
       status.TextXAlignment = Enum.TextXAlignment.Left
       status.Text = ""
       status.Parent = textCol
-      local dot = Instance.new("Frame")
-      dot.LayoutOrder = 3
-      dot.Size = UDim2.fromOffset(9, 9)
-      dot.BorderSizePixel = 0
-      dot.Parent = row
-      local dc = Instance.new("UICorner")
-      dc.CornerRadius = UDim.new(1, 0)
-      dc.Parent = dot
       local line = Instance.new("Frame")
       line.AnchorPoint = Vector2.new(0.5, 1)
       line.Position = UDim2.new(0.5, 0, 1, 7)
@@ -71728,9 +71995,8 @@ do
         stroke.Color = acc
         title.TextColor3 = acc
         icon.ImageColor3 = acc
-        iconHolder.BackgroundColor3 = acc
         line.BackgroundColor3 = acc
-        dot.BackgroundColor3 = STATE_COL[state] or acc
+        status.TextColor3 = (state == "void" or state == "idle") and (STATE_COL[state] or acc):Lerp(Color3.new(1, 1, 1), 0.35) or Color3.new(1, 1, 1)
         if status.Text ~= text then status.Text = text end
         if size and status.TextSize ~= size then
           status.TextSize = size
@@ -72757,7 +73023,7 @@ do
       local anchor = mkPart(folder)
       local green, teal, violet, pink, red = Color3.fromRGB(80, 255, 150), Color3.fromRGB(55, 215, 235), Color3.fromRGB(150, 100, 255), Color3.fromRGB(255, 110, 205), Color3.fromRGB(255, 70, 110)
       local cur, aPl, aCl, rays = {}, {}, {}, {}
-      local NCOL, NSEG, NRAY, RSEG = 44, 11, 34, 7
+      local NCOL, NSEG, NRAY, RSEG = 0, 11, 0, 7
       local function mkSeg(w, h)
         local pt = newPart(folder, BLOCK, Vector3.new(w, h, 0.4), green, NEON, 1)
         aPl[#aPl + 1] = pt
@@ -72776,7 +73042,7 @@ do
       end
       local frameN = 0
       local panels, panelSig = {}, ""
-      local NPAN = 26
+      local NPAN = 40
       local function seqFor(A, B, Cc)
         return ColorSequence.new({
           ColorSequenceKeypoint.new(0, Cc:Lerp(A, 0.35)),
@@ -72797,7 +73063,7 @@ do
         })
       end
       for i = 1, NPAN do
-        local idx = mkSeg(135, 340)
+        local idx = mkSeg(120, 340)
         local part = aPl[idx]
         part.Material = Enum.Material.SmoothPlastic
         part.Transparency = 1
@@ -72827,7 +73093,24 @@ do
           gr.Parent = img
           layers[L] = {img = img, gr = gr}
         end
-        panels[i] = {idx = idx, az = (i / NPAN - 0.5) * math.rad(290), ph = rnd(0, 6.28), layers = layers, R = 400 + rnd(-30, 50)}
+        local streaks = {}
+        for K = 1, 3 do
+          local img = Instance.new("ImageLabel")
+          img.BackgroundTransparency = 1
+          img.AnchorPoint = Vector2.new(0.5, 0.5)
+          local xs = rnd(0.25, 0.75)
+          img.Position = UDim2.fromScale(xs, 0.5)
+          img.Size = UDim2.fromScale(rnd(0.05, 0.1), rnd(0.55, 0.9))
+          img.Image = "rbxasset://textures/particles/smoke_main.dds"
+          img.ImageTransparency = 0.5
+          img.Parent = sg
+          local gr = Instance.new("UIGradient")
+          gr.Rotation = 90
+          gr.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.7), NumberSequenceKeypoint.new(0.8, 0.1), NumberSequenceKeypoint.new(1, 0.9)})
+          gr.Parent = img
+          streaks[K] = {img = img, gr = gr, x = xs, sp = rnd(0.4, 1.3), ph = rnd(0, 6.28)}
+        end
+        panels[i] = {idx = idx, az = (i / NPAN - 0.5) * math.rad(290), ph = rnd(0, 6.28), layers = layers, streaks = streaks, R = 400 + rnd(-30, 50)}
       end
       local stars = {}
       local function addStar(dir, size, col, sp)
@@ -72980,6 +73263,12 @@ do
             l2.img.ImageTransparency = 0.55 - 0.35 * wave2
             l2.img.Position = UDim2.fromScale(0.5 + math.sin(t * 0.4 + pn.ph) * 0.14, 0.5 + math.sin(t * 0.23 + pn.ph) * 0.03)
             l2.gr.Offset = Vector2.new(0, math.sin(t * 0.3 + pn.ph) * 0.08)
+            for _, st in ipairs(pn.streaks) do
+              local fl = 0.5 + 0.5 * math.noise(t * st.sp, st.ph * 7, i * 0.3)
+              st.img.ImageTransparency = 0.82 - 0.62 * fl * (0.4 + 0.6 * wave)
+              st.img.Position = UDim2.fromScale(st.x + math.sin(t * 0.3 * st.sp + st.ph) * 0.06, 0.5)
+              if seq then st.gr.Color = seq end
+            end
             if seq then
               l1.gr.Color = seq
               l2.gr.Color = seq
