@@ -18207,6 +18207,8 @@ do
     return function(aJ)
       local aK, aL = aJ.CurveEditor, aJ.LayoutOrder or 2
       local aM, aN, aO, aP, aQ, aR = at(aK._state) or {}, at(aK._activeIdx), at(aK._text), ao(nil), an(Vector2.new(280, aK._height - 12))
+      local visOn = true
+      if aK._visible then visOn = at(aK._visible) ~= false end
       local aS, aT = an(nil)
       local aU, aV = an(false)
       local aW = ao(false)
@@ -18344,6 +18346,7 @@ do
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
+        Visible = visOn,
         LayoutOrder = aL
       }, {
         UIListLayout = au("UIListLayout", {
@@ -41001,8 +41004,8 @@ do
         TextColor3 = an,
         TextTransparency = aj(ay, aw._current),
         AutomaticSize = Enum.AutomaticSize.XY,
-        TextSize = math.max(av, 14),
-        FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
+        TextSize = math.max(av - 2, 11),
+        FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Bottom
       }, {
@@ -41147,8 +41150,8 @@ do
         TextColor3 = as,
         TextTransparency = am(aH, aF._current),
         AutomaticSize = Enum.AutomaticSize.XY,
-        TextSize = 14,
-        FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
+        TextSize = 11,
+        FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
         TextXAlignment = Enum.TextXAlignment.Right,
         TextYAlignment = aE and Enum.TextYAlignment.Bottom or Enum.TextYAlignment.Top
       }, {
@@ -41425,7 +41428,7 @@ do
           TextColor3 = ba._currentColor,
           TextTransparency = an(bd, ba._current),
           TextSize = a6,
-          FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
+          FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
           TextXAlignment = Enum.TextXAlignment.Center,
           TextYAlignment = Enum.TextYAlignment.Bottom
         }, {
@@ -41447,7 +41450,7 @@ do
           TextColor3 = bc._currentColor,
           TextTransparency = an(bd, bc._current),
           TextSize = a6,
-          FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
+          FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
           TextXAlignment = Enum.TextXAlignment.Center,
           TextYAlignment = Enum.TextYAlignment.Top
         }, {
@@ -43126,7 +43129,7 @@ do
           Text = aD.labelBinding or aD.label,
           TextColor3 = aK._currentColor,
           TextTransparency = aH,
-          TextSize = 14,
+          TextSize = 11,
           FontFace = aD.font,
           AutomaticSize = Enum.AutomaticSize.X,
           Size = UDim2.new(0, 0, 1, 0),
@@ -43162,7 +43165,7 @@ do
     end), UDim2.new(1, 1, 0, -2)
     local aG = LPH_NO_VIRTUALIZE(function(aG)
       local aH, aI = aG.state, aG.settings
-      local aJ, aK, aL, aM, aN, aO, aP = aH.basePlayer, (ak(aI.enabled._state)), (ak(aI.outline._state)), (ak(aI.distanceEnabled._state)), (ak(aI.stateEnabled._state)), (ak(ai._assignments)), (ae.Get("font", "pixel2"))
+      local aJ, aK, aL, aM, aN, aO, aP = aH.basePlayer, (ak(aI.enabled._state)), (ak(aI.outline._state)), (ak(aI.distanceEnabled._state)), (ak(aI.stateEnabled._state)), (ak(ai._assignments)), Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold)
       if not aK then return nil end
       local aQ = aO[aH.userId]
       local aR = aQ and ai.Get(aQ) or nil
@@ -43342,8 +43345,8 @@ do
         TextColor3 = an,
         TextTransparency = aj(ay, aw._current),
         AutomaticSize = Enum.AutomaticSize.XY,
-        TextSize = 14,
-        FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
+        TextSize = 11,
+        FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Top
       }, {
@@ -56681,22 +56684,6 @@ do
         title = "Cycle Type",
         body = "Which phase starts first when a new target is picked."
       })
-      aZ:Slider("spread", "Random Spread", 20, 0, 45, 1, nil, "%"):SetTip({
-        title = "Random Spread",
-        body = "Randomizes each hide and attack time by up to this percent so the pattern is harder to read."
-      })
-      aZ:Toggle("far", "Far Void", true):SetTip({
-        title = "Far Void",
-        body = "Hides at about 2 billion studs in a random direction. Off uses the Void Distance below."
-      })
-      aZ:Slider("dist", "Void Distance", 3500, 100, 100000, 100, nil, "st"):SetTip({
-        title = "Void Distance",
-        body = "How far from you the hide spot is when Far Void is off."
-      })
-      aZ:Toggle("idle", "Void When No Target", false):SetTip({
-        title = "Void When No Target",
-        body = "Stays in the void while there is no valid target, including invulnerable or shielded ones."
-      })
       aV._link = aU
       aV._janitor = af.new()
       aV._cache = {
@@ -57104,8 +57091,7 @@ do
       if aW then
         local ok, aX = pcall(aW.Peek, aW, aV._swapOnVoid and "hide" or "attack")
         if ok and type(aX) == "number" then
-          local okS, sp = pcall(aW.Peek, aW, "spread")
-          sp = (okS and type(sp) == "number" and sp or 0) / 100
+          local sp = 0.2
           return math.max(aX * (1 + (math.random() * 2 - 1) * sp), 0.01)
         end
       end
@@ -57289,13 +57275,6 @@ do
         aV._pendingShot = nil
         return
       end
-      do
-        local vl = aV._voidLink
-        if vl then
-          VC.far = vl:Peek("far") ~= false
-          VC.dist = vl:Peek("dist") or 3500
-        end
-      end
       if ar(ai.isFrozen) then return end
       local aY = at.Character
       if not aY then return end
@@ -57320,7 +57299,7 @@ do
           end
         end
       end
-      local idleVoid = (not a4) and aV._voidLink ~= nil and aV._voidLink:Peek("idle") == true
+      local idleVoid = (not a4) and aV._voidIdle == true
       local ST = getgenv().__xoco_rageState
       if not ST then
         ST = {}
@@ -70516,17 +70495,8 @@ do
       reg("wallFlip", "wallFlip", {"In Wall"})
       link:Toggle("wallGlue", "In Wall Glue Fallback", true):SetTip({title = "Glue Fallback", body = "Glues behind the target when no wall is found."})
       reg("wallGlue", "wallGlue", {"In Wall"})
-      link:Toggle("avoidMelee", "Avoid Melee", true):SetTip({title = "Avoid Melee", body = "Hides in the void while an enemy holding a melee weapon is close to your spot with a clear line to you."})
-      bind("avoidMelee", "avoidMelee")
-      link:Slider("meleeDist", "Melee Distance", 10, 3, 30, 0.5, nil, "st"):SetTip({title = "Melee Distance", body = "How close a melee enemy can get to your spot before you hide."})
-      bind("meleeDist", "meleeDist")
       link:Toggle("avoidShield", "Avoid Riot Shield", true):SetTip({title = "Avoid Riot Shield", body = "Skips the shot when your spot is inside the cone a Riot Shield covers, front when held and back when carried."})
       bind("avoidShield", "avoidShield")
-      link:Slider("shieldFront", "Shield Front Angle", 80, 10, 180, 1, nil, "deg"):SetTip({title = "Front Angle", body = "Half-angle of the cone in front of a held Riot Shield."})
-      bind("shieldFront", "shieldFront")
-      link:Slider("shieldBack", "Shield Back Angle", 60, 10, 180, 1, nil, "deg"):SetTip({title = "Back Angle", body = "Half-angle of the cone behind a Riot Shield carried on the back."})
-      bind("shieldBack", "shieldBack")
-      local meleeEl, frontEl, backEl = link:Get("meleeDist"), link:Get("shieldFront"), link:Get("shieldBack")
       local function apply()
         local on = true
         local t = getgenv().__xoco_rageToggle
@@ -70545,13 +70515,11 @@ do
           if el.SetVisible and not el._forceHidden then
             local v = on
             if member[el] then v = v and member[el][RC.mode] == true end
-            if el == meleeEl then v = v and RC.avoidMelee == true end
-            if el == frontEl or el == backEl then v = v and RC.avoidShield == true end
             pcall(el.SetVisible, el, v)
           end
         end
       end
-      for _, k in ipairs({"mode", "avoidMelee", "avoidShield"}) do
+      for _, k in ipairs({"mode"}) do
         local el = link:Get(k)
         if el and el.OnChange then el:OnChange(function() task.defer(apply) end) end
       end
@@ -71104,8 +71072,6 @@ do
     local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
     function M.new(link)
       link:Toggle("enabled", "Enable Indicator", true)
-      link:Toggle("useAccent", "Use UI Accent", true)
-      link:Colorpicker("color", "Color", Color3.fromRGB(110, 190, 255), 0)
       link:Slider("bg", "Background Opacity", 50, 0, 100, 1, nil, "%")
       link:Slider("size", "Text Size", 15, 10, 28, 1, nil, "px")
       link:Slider("yoff", "Vertical Offset", 70, -400, 400, 1, nil, "px")
@@ -71163,13 +71129,8 @@ do
         bars[i] = f
       end
       local function accent()
-        if link:Peek("useAccent") ~= false then
-          local ok, col = pcall(function() return a.g().peek(a.H().colors.window.element.accent) end)
-          if ok and typeof(col) == "Color3" then return col end
-        end
-        local v = link:Peek("color")
-        if typeof(v) == "ColorSequence" then return v.Keypoints[1].Value end
-        if typeof(v) == "Color3" then return v end
+        local ok, col = pcall(function() return a.g().peek(a.H().colors.window.element.accent) end)
+        if ok and typeof(col) == "Color3" then return col end
         return Color3.fromRGB(110, 190, 255)
       end
       local conn = RunService.RenderStepped:Connect(function()
