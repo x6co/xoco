@@ -1,3 +1,35 @@
+do
+  pcall(function()
+    local genv = getgenv()
+    local prev = genv.__xoco_cleanup
+    genv.__xoco_cleanup = nil
+    if type(prev) == "function" then pcall(prev) end
+    if getreg then
+      local reg = getreg()
+      local u = reg[game.JobId]
+      if type(u) == "function" then
+        reg[game.JobId] = nil
+        pcall(u)
+      end
+    end
+    local old = genv.__xoco_dual
+    if old and old.hideAll then pcall(old.hideAll) end
+    local roots = {}
+    if gethui then roots[#roots + 1] = gethui() end
+    roots[#roots + 1] = game:GetService("CoreGui")
+    for _, root in ipairs(roots) do
+      for _, g in ipairs(root:GetChildren()) do
+        if g:IsA("ScreenGui") then
+          local n = string.lower(g.Name)
+          if n == "xocofov" or n == "xococursor" or string.find(n, "xoco", 1, true) or string.find(n, "limerence", 1, true) or (g.Name == "\n" and g.DisplayOrder == 10000) then
+            pcall(function() g:Destroy() end)
+          end
+        end
+      end
+    end
+    for _, k in ipairs({"__xoco_rage", "__xoco_rageToggle", "__xoco_game"}) do genv[k] = nil end
+  end)
+end
 local __S = setmetatable({}, {
   __index = function(t, k)
     local ok, v = pcall(function()
@@ -83,21 +115,7 @@ end
 local espFont
 local function getFont()
 	if espFont then return espFont end
-	pcall(function()
-		local base, fonts = "ESP", "ESP/Fonts"
-		if not isfolder(base) then makefolder(base) end
-		if not isfolder(fonts) then makefolder(fonts) end
-		local ttf, ff = fonts .. "/Tahoma.ttf", fonts .. "/Tahoma.font"
-		if not isfile(ttf) then writefile(ttf, game:HttpGet("https://github.com/LuckyHub1/LuckyHub/raw/main/zekton_rg.ttf")) end
-		if not isfile(ff) then
-			writefile(ff, __S.HttpService:JSONEncode({
-				name = "Tahoma",
-				faces = { { name = "Regular", weight = 9e9, style = "normal", assetId = getcustomasset(ttf) } },
-			}))
-		end
-		espFont = Font.new(getcustomasset(ff), Enum.FontWeight.Regular)
-	end)
-	if not espFont then espFont = Font.new(Enum.Font.SourceSans, Enum.FontWeight.Regular) end
+	espFont = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
 	return espFont
 end
 local U2, UO = UDim2.new, UDim2.fromOffset
@@ -744,6 +762,7 @@ do
         task.wait()
       end
       f[game.JobId] = c.unload
+      getgenv().__xoco_cleanup = c.unload
       for h, i in pairs(e) do
         local j = i.new()
         d[#d + 1] = j.Destroy
@@ -16933,7 +16952,7 @@ do
                     Layout = ah("UIListLayout", {
                       FillDirection = Enum.FillDirection.Horizontal,
                       SortOrder = Enum.SortOrder.LayoutOrder,
-                      Padding = UDim.new(0, 4),
+                      Padding = UDim.new(0, 2),
                       VerticalAlignment = Enum.VerticalAlignment.Center
                     }),
                     Pad = ah("UIPadding", {PaddingRight = UDim.new(0, 2)})
@@ -16942,7 +16961,7 @@ do
                     right["C" .. k] = ah("Frame", {
                       BackgroundTransparency = 1,
                       BorderSizePixel = 0,
-                      Size = UDim2.fromOffset(34, 0),
+                      Size = UDim2.fromOffset(20, 0),
                       AutomaticSize = Enum.AutomaticSize.Y,
                       LayoutOrder = k
                     }, {Row = c:Render(1, o)})
@@ -16965,7 +16984,7 @@ do
                       BackgroundTransparency = 1,
                       BorderSizePixel = 0,
                       AnchorPoint = Vector2.new(1, 0.5),
-                      Position = UDim2.new(1, 0, 0.5, 0),
+                      Position = UDim2.new(1, -50, 0.5, 0),
                       Size = UDim2.fromOffset(0, 0),
                       ZIndex = 5,
                       AutomaticSize = Enum.AutomaticSize.XY
@@ -26135,6 +26154,42 @@ do
         Size = UDim2.fromScale(1, 1),
         Active = false
       }, az)
+      local curGui = Instance.new("ScreenGui")
+      curGui.Name = "xocoCursor"
+      curGui.IgnoreGuiInset = true
+      curGui.ResetOnSpawn = false
+      curGui.DisplayOrder = 2147483647
+      curGui.ZIndexBehavior = Enum.ZIndexBehavior.Global
+      curGui.Enabled = false
+      curGui.Parent = cloneref(gethui())
+      local curModal = Instance.new("TextButton")
+      curModal.Text = ""
+      curModal.Modal = true
+      curModal.BackgroundTransparency = 1
+      curModal.Size = UDim2.fromOffset(0, 0)
+      curModal.Parent = curGui
+      local curImg = Instance.new("ImageLabel")
+      curImg.BackgroundTransparency = 1
+      curImg.Image = "rbxasset://textures/Cursors/KeyboardMouse/ArrowCursor.png"
+      curImg.Size = UDim2.fromOffset(28, 28)
+      curImg.AnchorPoint = Vector2.new(0.2, 0.1)
+      curImg.ZIndex = 1000
+      curImg.Parent = curGui
+      local curConn
+      au(aq.isOpen, function(aA)
+        curGui.Enabled = aA
+        if curConn then curConn:Disconnect() curConn = nil end
+        if aA then
+          curConn = __S.RunService.RenderStepped:Connect(function()
+            local m = __S.UserInputService:GetMouseLocation()
+            curImg.Position = UDim2.fromOffset(m.X, m.Y)
+            if __S.UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
+              __S.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+            end
+            if __S.UserInputService.MouseIconEnabled then __S.UserInputService.MouseIconEnabled = false end
+          end)
+        end
+      end)
       au(aq.isOpen, function(aA)
         setthreadidentity(8)
         ak.SetAllOpen(aA)
@@ -26161,14 +26216,14 @@ do
           end))
           ad.overrideProperty(aa, "MouseIconEnabled", LPH_NO_VIRTUALIZE(function(aC)
             aB.icon = aC
-            return true
+            return false
           end))
           ad.overrideProperty(aa, "MouseIcon", LPH_NO_VIRTUALIZE(function(aC)
             aB.mouseIcon = aC
             return ""
           end))
           aa.MouseBehavior = Enum.MouseBehavior.Default
-          aa.MouseIconEnabled = true
+          aa.MouseIconEnabled = false
           aa.MouseIcon = ""
         end
         setthreadidentity(8)
@@ -40849,7 +40904,7 @@ do
         TextTransparency = aj(ay, aw._current),
         AutomaticSize = Enum.AutomaticSize.XY,
         TextSize = math.max(av, 14),
-        FontFace = ac.Get("font", "pixel"),
+        FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Bottom
       }, {
@@ -40995,7 +41050,7 @@ do
         TextTransparency = am(aH, aF._current),
         AutomaticSize = Enum.AutomaticSize.XY,
         TextSize = 14,
-        FontFace = ad.Get("font", "pixel2"),
+        FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
         TextXAlignment = Enum.TextXAlignment.Right,
         TextYAlignment = aE and Enum.TextYAlignment.Bottom or Enum.TextYAlignment.Top
       }, {
@@ -41272,7 +41327,7 @@ do
           TextColor3 = ba._currentColor,
           TextTransparency = an(bd, ba._current),
           TextSize = a6,
-          FontFace = ad.Get("font", "pixel"),
+          FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
           TextXAlignment = Enum.TextXAlignment.Center,
           TextYAlignment = Enum.TextYAlignment.Bottom
         }, {
@@ -41294,7 +41349,7 @@ do
           TextColor3 = bc._currentColor,
           TextTransparency = an(bd, bc._current),
           TextSize = a6,
-          FontFace = ad.Get("font", "pixel"),
+          FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
           TextXAlignment = Enum.TextXAlignment.Center,
           TextYAlignment = Enum.TextYAlignment.Top
         }, {
@@ -42345,7 +42400,30 @@ do
         })
         local n = {}
         for o, p in pairs(a5) do
-          if not ({box = true, healthbar = true, name = true, healthText = true, skeleton = true, visibleChams = true, level = true, rank = true})[p.id] then
+          if p.id == "flags" then
+            local fq = a1._settings.flags and a1._settings.flags.enabled
+            if fq then
+              fq._forceHidden = true
+              pcall(fq.SetVisible, fq, false)
+              pcall(fq._state, true)
+              local fr = resolveSubmenuTarget(fq)
+              if fr and fr._elements then
+                for _, fc in pairs(aB(fr._elements)) do
+                  local okt, tx = pcall(aB, fc._text)
+                  tx = okt and type(tx) == "string" and tx or ""
+                  if (tx == "Level" or tx == "Rank") and fc._state then
+                    fc:SetVisible(false)
+                    n[#n + 1] = {id = "flag_" .. tx, label = tx, enabledElement = fc, submenuElement = nil}
+                  elseif fc.SetVisible then
+                    fc._forceHidden = true
+                    pcall(fc.SetVisible, fc, false)
+                  end
+                end
+              end
+            end
+            continue
+          end
+          if not ({box = true, healthbar = true, name = true, healthText = true, skeleton = true, visibleChams = true})[p.id] then
             local hs = a1._settings[p.id]
             local hq = hs and hs.enabled
             if hq then
@@ -43167,7 +43245,7 @@ do
         TextTransparency = aj(ay, aw._current),
         AutomaticSize = Enum.AutomaticSize.XY,
         TextSize = 14,
-        FontFace = ac.Get("font", "pixel2"),
+        FontFace = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
         TextXAlignment = Enum.TextXAlignment.Center,
         TextYAlignment = Enum.TextYAlignment.Top
       }, {
@@ -57082,9 +57160,9 @@ do
                 p2 = P - lv * off
               end
             elseif mode == "In Wall" then
-              local WL = a.zWall()
-              WL.setTarget(a8)
-              if RC.wallAI ~= false then
+              if RC.wallAI == true then
+                local WL = a.zWall()
+                WL.setTarget(a8)
                 local sp, og, key = WL.pick(P, {char = ar(a8.character)})
                 if sp then
                   p2, orig = sp, og
@@ -70079,7 +70157,7 @@ do
       leadMode = "Auto", lead = 0.06,
       orbitRadius = 6, orbitSpeed = 120, orbitHeight = 6, orbitRandom = 0, orbitSpiral = false, orbitDir = "Clockwise",
       glueOffset = 2, glueSide = "Behind",
-      wallRange = 18, wallAI = true, wallLearn = true, wallTrainer = true, wallMinThick = 1,
+      wallRange = 16, wallAI = false, wallLearn = false, wallTrainer = false, wallMinThick = 1,
       standOrigin = 1.75, crouchOrigin = 0.25
     }
     getgenv().__xoco_rage = RC
@@ -70145,7 +70223,6 @@ do
       reg("glueOffset", "glueOffset", {"Glue"})
       link:Dropdown("glueSide", "Glue Side", {"Behind", "Above", "Below"}, "Behind"):SetTip({title = "Glue Side", body = "Which side of the target you stick to."})
       reg("glueSide", "glueSide", {"Glue"})
-      a.zWall().start()
       link:Dropdown("leadMode", "Prediction", {"Auto", "Manual"}, "Auto"):SetTip({title = "Prediction", body = "Auto leads moving targets using your ping. Manual uses the slider."})
       bind("leadMode", "leadMode")
       link:Slider("lead", "Manual Lead", 0.06, 0, 0.3, 0.01, nil, "s"):SetTip({title = "Manual Lead", body = "Seconds of target movement to lead when Prediction is Manual."})
@@ -70154,28 +70231,35 @@ do
       bind("standOrigin", "standOrigin")
       link:Slider("crouchOrigin", "Crouch Origin", 0.25, 0, 3, 0.05, nil, "st"):SetTip({title = "Crouch Origin", body = "Shot origin height above your position while crouching."})
       bind("crouchOrigin", "crouchOrigin")
-      local function refresh()
+      local leadEl = link:Get("lead")
+      local function apply()
+        local on = true
+        local t = getgenv().__xoco_rageToggle
+        if t then
+          local ok, v = pcall(a.g().peek, t._state)
+          on = ok and v == true
+        end
+        local member = {}
         for mode, list in pairs(groups) do
           for _, el in ipairs(list) do
-            local show = mode == RC.mode
-            for m2, l2 in pairs(groups) do
-              if m2 ~= RC.mode then
-                for _, e2 in ipairs(l2) do
-                  if e2 == el then show = show or false end
-                end
-              end
-            end
-            if el.SetVisible then pcall(el.SetVisible, el, show) end
+            member[el] = member[el] or {}
+            member[el][mode] = true
           end
         end
-        local active = {}
-        for _, el in ipairs(groups[RC.mode] or {}) do active[el] = true end
-        for _, list in pairs(groups) do
-          for _, el in ipairs(list) do
-            if el.SetVisible then pcall(el.SetVisible, el, active[el] == true) end
+        for _, el in pairs(link._elements) do
+          if el.SetVisible and not el._forceHidden then
+            local v = on
+            if member[el] then v = v and member[el][RC.mode] == true end
+            if el == leadEl then v = v and RC.leadMode == "Manual" end
+            pcall(el.SetVisible, el, v)
           end
         end
       end
+      for _, k in ipairs({"mode", "leadMode"}) do
+        local el = link:Get(k)
+        if el and el.OnChange then el:OnChange(function() task.defer(apply) end) end
+      end
+      task.defer(apply)
       task.spawn(function()
         local t
         for _ = 1, 100 do
@@ -70184,15 +70268,8 @@ do
           task.wait(0.1)
         end
         if not t then return end
-        local function ap()
-          local ok, v = pcall(a.g().peek, t._state)
-          v = ok and v == true
-          for _, el in pairs(link._elements) do
-            if el.SetVisible and not el._forceHidden then pcall(el.SetVisible, el, v) end
-          end
-        end
-        a.g().subscribe(t._state, ap)
-        ap()
+        a.g().subscribe(t._state, apply)
+        apply()
       end)
       return {Destroy = function() end}
     end
