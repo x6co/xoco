@@ -56229,7 +56229,7 @@ do
       local aY = aX:OnKey("voidSpam")
       aY:Submenu("opts", "Void Spam")
       local aZ = aY:OnKey("opts")
-      aZ:RangeSlider("interval", "Interval", 15, 200, 1, 1000, 10, nil, "ms"):SetTip({
+      aZ:RangeSlider("interval", "Interval", 0.1, 1, 0.01, 5, 0.01, nil, "s"):SetTip({
         title = "Interval",
         body = "Each swap waits a random time picked between the low and high values."
       })
@@ -56475,7 +56475,7 @@ do
       if not a0 then return false end
       local a1 = aV:Get("ObjectID")
       if a1 == nil then return false end
-      local a2 = aW.Position
+      local a2 = (typeof(aY) == "Vector3" and aY) or aW.Position
       local a3 = CFrame.new((math.random() - 0.5) * 0.1, (math.random() - 0.5) * 0.1, (math.random() - 0.5) * 0.1)
       local a6 = aM(CFrame.lookAt(aX, a2))
       local a7 = {[aG] = {[aH] = a6, [aI] = a6, [aJ] = aW, [aK] = aM(a3)}}
@@ -56556,7 +56556,7 @@ do
       local aW = aV._voidIntervalElement
       if aW then
         local aX = aW:GetRandomValue()
-        if type(aX) == "number" then return math.max(aX, 0) / 1000 end
+        if type(aX) == "number" then return aX > 10 and aX / 1000 or math.max(aX, 0.01) end
       end
       return 0.1
     end
@@ -56689,6 +56689,16 @@ do
         local b, ba, bb = false, nil, nil
         if a9 then ba = a9.Position end
         bb = a7.Position
+        local lead = Vector3.zero
+        do
+          local okv, vel = pcall(ar, a8.velocity)
+          if okv and typeof(vel) == "Vector3" then
+            local hv = Vector3.new(vel.X, 0, vel.Z) * 0.06
+            if hv.Magnitude > 5 then hv = hv.Unit * 5 end
+            lead = hv
+          end
+        end
+        bb = bb + lead
         local bc
         if ba then
           local bd, be = aV:_shouldVoidThisTick(), nil
@@ -56697,7 +56707,7 @@ do
             be = aR(aZ.Position)
           else
             local hb = ar(a8.parts).HitboxHead or a7
-            local P = hb.Position
+            local P = hb.Position + lead
             local eq = ar(a8.currentEquipped)
             local count
             if eq ~= nil and eq.Name == "Riot Shield" then
@@ -56710,11 +56720,32 @@ do
                 end
               end
             end
+            local height = 10
+            do
+              local rp = RaycastParams.new()
+              rp.FilterType = Enum.RaycastFilterType.Exclude
+              rp.IgnoreWater = true
+              rp.FilterDescendantsInstances = {at.Character, ar(a8.character)}
+              local from = P
+              local left = 10
+              for _ = 1, 4 do
+                local hit = workspace:Raycast(from, Vector3.new(0, left, 0), rp)
+                if not hit then break end
+                if hit.Instance.CanCollide and hit.Instance.Transparency < 1 then
+                  height = math.max((hit.Position.Y - P.Y) - 1.5, 1.5)
+                  break
+                end
+                local used = hit.Position.Y - from.Y + 0.05
+                from = Vector3.new(from.X, hit.Position.Y + 0.05, from.Z)
+                left = left - used
+                if left <= 0 then break end
+              end
+            end
             local p2
             if count then
-              p2 = (CFrame.new(P) * a9.CFrame.Rotation * CFrame.new(0, 0, count)).Position
+              p2 = (CFrame.new(P) * a9.CFrame.Rotation * CFrame.new(0, 0, count * 1.5)).Position + Vector3.new(0, height, 0)
             else
-              p2 = P + Vector3.new(0, 3, 0)
+              p2 = P + Vector3.new(0, height, 0)
             end
             be = CFrame.new(p2) * CFrame.fromOrientation(math.rad(90), 0, 0)
             bc = p2 + (ar(ai.isCrouching) == true and Vector3.new(0, 0.25, 0) or Vector3.new(0, 1.75, 0))
