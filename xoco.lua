@@ -48095,10 +48095,23 @@ do
         aA.part = ah(au.triggerTargetPart)
         aA.size = ay.size
         ao._triggerViz:Update(aA)
-        aB.enabled = ay.redirection
-        aB.part = ah(au.redirectionTargetPart)
-        aB.size = ay.size
+        local rp = ah(au.redirectionTargetPart)
+        aB.enabled = false
+        aB.part = nil
         ao._redirectionViz:Update(aB)
+        if not ao._hud then
+          local okh, hh = pcall(function() return a.zRageHud().Make({name = "xocoSilentHud", icon = "rifle", title = "SILENT AIM", yoff = 124}) end)
+          if okh then ao._hud = hh end
+        end
+        if ao._hud then
+          local nm = "target"
+          if rp and rp.Parent then
+            local mdl = rp:FindFirstAncestorOfClass("Model")
+            local pl = mdl and __S.Players:GetPlayerFromCharacter(mdl)
+            nm = pl and (pl.DisplayName ~= "" and pl.DisplayName or pl.Name) or (mdl and mdl.Name) or "target"
+          end
+          ao._hud.set(ay.redirection and rp ~= nil and rp.Parent ~= nil, "attack", "Targeting  \226\128\162  " .. nm, 15, 0.65, 124)
+        end
       end)
       local function setActive(aD)
         if aD then
@@ -48111,6 +48124,10 @@ do
           ao._aimViz:Destroy()
           ao._triggerViz:Destroy()
           ao._redirectionViz:Destroy()
+          if ao._hud then
+            ao._hud.destroy()
+            ao._hud = nil
+          end
         end
       end
       local aD = aq._prefix
@@ -56089,16 +56106,16 @@ do
     local hk, RS, UIS, shotSt, uiSt, pk = a.n(), __S.RunService, __S.UserInputService, a.c7(), a.v(), a.g().peek
     local function zeroLike(v)
       if type(v) == "number" then
-        if v == 0 then return nil end
-        return 0
+        if math.abs(v) <= 0.0001 then return nil end
+        return 0.0001
       end
       if typeof(v) == "Vector3" then
-        if v == Vector3.zero then return nil end
-        return Vector3.zero
+        if v.Magnitude <= 0.0002 then return nil end
+        return Vector3.new(0.0001, 0.0001, 0.0001)
       end
       if typeof(v) == "Vector2" then
-        if v == Vector2.zero then return nil end
-        return Vector2.zero
+        if v.Magnitude <= 0.0002 then return nil end
+        return Vector2.new(0.0001, 0.0001)
       end
       return nil
     end
@@ -56265,7 +56282,7 @@ do
             local ok = pcall(function()
               local orig
               orig = hk.add(rf, LPH_NO_VIRTUALIZE(function(self, mult, ...)
-                if ai._enabled.noRecoil then return orig(self, 0, ...) end
+                if ai._enabled.noRecoil then return orig(self, 0.0001, ...) end
                 return orig(self, mult, ...)
               end))
             end)
@@ -57248,7 +57265,10 @@ do
       else
         aY = aU:_fireAt(aV.item, aW, aV.origin, aV.lead and (aW.Position + aV.lead) or aV.aimPos, aV.manip)
         local wn = aV.item and aV.item.Name
-        if aY and (wn == "Shotgun" or wn == "Shorty") then aU._voidUntil = os.clock() + 1 end
+        if aY and (wn == "Shotgun" or wn == "Shorty") then
+          aU._holdUntil = os.clock() + 0.28
+          aU._voidUntil = os.clock() + 1.28
+        end
       end
       if aY and aX then
         am.NotifyShotFired({
@@ -57420,8 +57440,8 @@ do
     aT._holdAfterShot = 0.16
     aT._shouldVoidThisTick = LPH_NO_VIRTUALIZE(function(aV)
       local now = os.clock()
-      if now < (aV._voidUntil or 0) then return true end
       if now < (aV._holdUntil or 0) then return false end
+      if now < (aV._voidUntil or 0) then return true end
       if not aV._cache.voidSpam then
         aV._vFlip = false
         return false
@@ -57769,6 +57789,14 @@ do
             local mode = RC.mode or "Above"
             local nowT = os.clock()
             local height = RC.height or 10
+            local isSG = false
+            pcall(function()
+              local lf = ak.GetLocalFighter()
+              local eqi = lf and lf.EquippedItem
+              local wn0 = eqi and eqi.Name
+              isSG = wn0 == "Shotgun" or wn0 == "Shorty"
+            end)
+            if isSG then height = math.min(height, 3.4) end
             local maxH = height
             local rp = RaycastParams.new()
             rp.FilterType = Enum.RaycastFilterType.Exclude
@@ -57794,6 +57822,7 @@ do
             local p2, orig
             if mode == "Orbit" then
               local r = RC.orbitRadius or 6
+              if isSG then r = math.min(r, 3) end
               if RC.orbitSpiral then r = r * (0.55 + 0.45 * math.abs(math.sin(nowT * 1.7))) end
               if (RC.orbitRandom or 0) > 0 then r = math.max(r + (math.random() - 0.5) * RC.orbitRandom, 0.5) end
               local dir = RC.orbitDir == "Counter Clockwise" and -1 or 1
@@ -57810,6 +57839,7 @@ do
               p2 = P + Vector3.new(math.cos(ang) * r, oh, math.sin(ang) * r)
             elseif mode == "Glue" then
               local off = RC.glueOffset or 2
+              if isSG then off = math.min(off, 2.2) end
               local side = RC.glueSide or "Behind"
               if side == "Above" then
                 p2 = P + Vector3.new(0, off, 0)
@@ -57846,11 +57876,12 @@ do
               local sc, nowS = aV._scatter, os.clock()
               if not sc or sc.target ~= a8 or nowS - sc.at >= 0.25 then
                 local ang, rr = math.random() * 2 * math.pi, 0.875 + math.random() * 1.625
+                if isSG then rr = 0.2 + math.random() * 0.5 end
                 sc = {target = a8, at = nowS, off = Vector3.new(math.cos(ang) * rr, (math.random() - 0.5) * 1.5, math.sin(ang) * rr)}
                 aV._scatter = sc
               end
               local jv = Vector3.zero
-              if aV:_isFlagged(a8:GetPlayer()) then
+              if not isSG and aV:_isFlagged(a8:GetPlayer()) then
                 jv = Vector3.new(-5 + math.random() * 15, 0, (math.random() - 0.5) * 15)
               end
               local jp = p2 + sc.off + jv
@@ -71527,96 +71558,174 @@ do
     local RunService = __S.RunService
     local M = {}
     local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
-    function M.new(link)
-      link:Toggle("enabled", "Enable Indicator", true)
-      link:Slider("bg", "Background Opacity", 50, 0, 100, 1, nil, "%")
-      link:Slider("size", "Text Size", 15, 10, 28, 1, nil, "px")
-      link:Slider("yoff", "Vertical Offset", 70, -400, 400, 1, nil, "px")
+    local FONT_B = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
+    local STATE_COL = {attack = Color3.fromRGB(96, 232, 146), void = Color3.fromRGB(255, 176, 74), idle = Color3.fromRGB(238, 104, 104)}
+    local function accentColor()
+      local ok, col = pcall(function() return a.g().peek(a.H().colors.window.element.accent) end)
+      if ok and typeof(col) == "Color3" then return col end
+      return Color3.fromRGB(110, 190, 255)
+    end
+    function M.Make(cfg)
       local gui = Instance.new("ScreenGui")
-      gui.Name = "xocoRageHud"
+      gui.Name = cfg.name or "xocoHud"
       gui.IgnoreGuiInset = true
       gui.ResetOnSpawn = false
       gui.DisplayOrder = 60
       pcall(function() gui.Parent = (gethui and gethui()) or __S.CoreGui end)
-      local box = Instance.new("Frame")
+      local box = Instance.new("CanvasGroup")
       box.AnchorPoint = Vector2.new(0.5, 0.5)
-      box.Position = UDim2.new(0.5, 0, 0.5, 70)
+      box.Position = UDim2.new(0.5, 0, 0.5, cfg.yoff or 70)
       box.Size = UDim2.fromOffset(0, 0)
       box.AutomaticSize = Enum.AutomaticSize.XY
-      box.BackgroundColor3 = Color3.new(0, 0, 0)
-      box.BackgroundTransparency = 0.5
+      box.BackgroundColor3 = Color3.fromRGB(10, 12, 18)
+      box.BackgroundTransparency = 0.35
       box.BorderSizePixel = 0
+      box.GroupTransparency = 1
       box.Visible = false
       box.Parent = gui
       local bc = Instance.new("UICorner")
-      bc.CornerRadius = UDim.new(0, 10)
+      bc.CornerRadius = UDim.new(0, 12)
       bc.Parent = box
+      local stroke = Instance.new("UIStroke")
+      stroke.Thickness = 1.2
+      stroke.Transparency = 0.45
+      stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+      stroke.Parent = box
       local pad = Instance.new("UIPadding")
-      pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8)
-      pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
+      pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 9), UDim.new(0, 11)
+      pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 14)
       pad.Parent = box
-      local lbl = Instance.new("TextLabel")
-      lbl.BackgroundTransparency = 1
-      lbl.AutomaticSize = Enum.AutomaticSize.XY
-      lbl.Size = UDim2.fromOffset(0, 0)
-      lbl.FontFace = FONT
-      lbl.TextSize = 15
-      lbl.TextColor3 = Color3.new(1, 1, 1)
-      lbl.Text = ""
-      lbl.Parent = box
-      local bars = {}
-      local defs = {
-        {Vector2.new(0, 0), UDim2.new(0, 8, 0, -1), UDim2.fromOffset(16, 3)},
-        {Vector2.new(1, 0), UDim2.new(1, 1, 0, 8), UDim2.fromOffset(3, 16)},
-        {Vector2.new(1, 1), UDim2.new(1, -8, 1, 1), UDim2.fromOffset(16, 3)},
-        {Vector2.new(0, 1), UDim2.new(0, -1, 1, -8), UDim2.fromOffset(3, 16)}
-      }
-      for i, d in ipairs(defs) do
-        local f = Instance.new("Frame")
-        f.AnchorPoint = d[1]
-        f.Position = d[2]
-        f.Size = d[3]
-        f.BorderSizePixel = 0
-        f.BackgroundColor3 = Color3.fromRGB(110, 190, 255)
-        f.ZIndex = 2
-        local c = Instance.new("UICorner")
-        c.CornerRadius = UDim.new(1, 0)
-        c.Parent = f
-        f.Parent = box
-        bars[i] = f
+      local row = Instance.new("Frame")
+      row.BackgroundTransparency = 1
+      row.Size = UDim2.fromOffset(0, 0)
+      row.AutomaticSize = Enum.AutomaticSize.XY
+      row.Parent = box
+      local rl = Instance.new("UIListLayout")
+      rl.FillDirection = Enum.FillDirection.Horizontal
+      rl.VerticalAlignment = Enum.VerticalAlignment.Center
+      rl.Padding = UDim.new(0, 10)
+      rl.SortOrder = Enum.SortOrder.LayoutOrder
+      rl.Parent = row
+      local iconHolder = Instance.new("Frame")
+      iconHolder.LayoutOrder = 1
+      iconHolder.Size = UDim2.fromOffset(30, 30)
+      iconHolder.BackgroundTransparency = 0.75
+      iconHolder.BorderSizePixel = 0
+      iconHolder.Parent = row
+      local ic = Instance.new("UICorner")
+      ic.CornerRadius = UDim.new(0, 8)
+      ic.Parent = iconHolder
+      local icon = Instance.new("ImageLabel")
+      icon.BackgroundTransparency = 1
+      icon.AnchorPoint = Vector2.new(0.5, 0.5)
+      icon.Position = UDim2.fromScale(0.5, 0.5)
+      icon.Size = UDim2.fromOffset(20, 20)
+      icon.ScaleType = Enum.ScaleType.Fit
+      pcall(function() icon.Image = a.S().Get("image", cfg.icon or "aim") or "" end)
+      icon.Parent = iconHolder
+      local textCol = Instance.new("Frame")
+      textCol.LayoutOrder = 2
+      textCol.BackgroundTransparency = 1
+      textCol.Size = UDim2.fromOffset(0, 0)
+      textCol.AutomaticSize = Enum.AutomaticSize.XY
+      textCol.Parent = row
+      local tl = Instance.new("UIListLayout")
+      tl.FillDirection = Enum.FillDirection.Vertical
+      tl.Padding = UDim.new(0, 1)
+      tl.SortOrder = Enum.SortOrder.LayoutOrder
+      tl.Parent = textCol
+      local title = Instance.new("TextLabel")
+      title.LayoutOrder = 1
+      title.BackgroundTransparency = 1
+      title.AutomaticSize = Enum.AutomaticSize.XY
+      title.Size = UDim2.fromOffset(0, 0)
+      title.FontFace = FONT_B
+      title.TextSize = 11
+      title.TextXAlignment = Enum.TextXAlignment.Left
+      title.Text = cfg.title or "INDICATOR"
+      title.Parent = textCol
+      local status = Instance.new("TextLabel")
+      status.LayoutOrder = 2
+      status.BackgroundTransparency = 1
+      status.AutomaticSize = Enum.AutomaticSize.XY
+      status.Size = UDim2.fromOffset(0, 0)
+      status.FontFace = FONT
+      status.TextSize = 15
+      status.TextColor3 = Color3.new(1, 1, 1)
+      status.TextXAlignment = Enum.TextXAlignment.Left
+      status.Text = ""
+      status.Parent = textCol
+      local dot = Instance.new("Frame")
+      dot.LayoutOrder = 3
+      dot.Size = UDim2.fromOffset(9, 9)
+      dot.BorderSizePixel = 0
+      dot.Parent = row
+      local dc = Instance.new("UICorner")
+      dc.CornerRadius = UDim.new(1, 0)
+      dc.Parent = dot
+      local line = Instance.new("Frame")
+      line.AnchorPoint = Vector2.new(0.5, 1)
+      line.Position = UDim2.new(0.5, 0, 1, 7)
+      line.Size = UDim2.new(1, -4, 0, 2)
+      line.BorderSizePixel = 0
+      line.ZIndex = 3
+      line.Parent = box
+      local lg = Instance.new("UIGradient")
+      lg.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0), NumberSequenceKeypoint.new(0.8, 0), NumberSequenceKeypoint.new(1, 1)})
+      lg.Parent = line
+      local alpha = 0
+      local self = {}
+      function self.set(visible, state, text, size, bg, yoff)
+        local target = visible and 1 or 0
+        alpha += (target - alpha) * 0.28
+        if math.abs(target - alpha) < 0.01 then alpha = target end
+        box.GroupTransparency = 1 - alpha
+        box.Visible = alpha > 0.01
+        if not box.Visible then return end
+        local acc = accentColor()
+        stroke.Color = acc
+        title.TextColor3 = acc
+        icon.ImageColor3 = acc
+        iconHolder.BackgroundColor3 = acc
+        line.BackgroundColor3 = acc
+        dot.BackgroundColor3 = STATE_COL[state] or acc
+        if status.Text ~= text then status.Text = text end
+        if size and status.TextSize ~= size then
+          status.TextSize = size
+          title.TextSize = math.max(size - 4, 9)
+        end
+        if bg then box.BackgroundTransparency = 1 - bg end
+        if yoff then box.Position = UDim2.new(0.5, 0, 0.5, yoff) end
       end
-      local function accent()
-        local ok, col = pcall(function() return a.g().peek(a.H().colors.window.element.accent) end)
-        if ok and typeof(col) == "Color3" then return col end
-        return Color3.fromRGB(110, 190, 255)
+      function self.destroy()
+        pcall(function() gui:Destroy() end)
       end
+      return self
+    end
+    function M.new(link)
+      link:Toggle("enabled", "Enable Indicator", true)
+      link:Slider("bg", "Background Opacity", 65, 0, 100, 1, nil, "%")
+      link:Slider("size", "Text Size", 15, 10, 28, 1, nil, "px")
+      link:Slider("yoff", "Vertical Offset", 70, -400, 400, 1, nil, "px")
+      local hud = M.Make({name = "xocoRageHud", icon = "aim", title = "RAGEBOT", yoff = 70})
       local conn = RunService.RenderStepped:Connect(function()
         local ST = getgenv().__xoco_rageState
         local live = ST and os.clock() - (ST.t or 0) < 0.4
-        if link:Peek("enabled") == false or not live then
-          box.Visible = false
-          return
+        local show = link:Peek("enabled") ~= false and live == true
+        local state, txt = "idle", "No target found"
+        if show then
+          if ST.kind == "void" then
+            state, txt = "void", "Voiding"
+          elseif ST.kind == "attack" then
+            state, txt = "attack", "Attacking  \226\128\162  " .. tostring(ST.name or "target")
+          end
         end
-        local txt
-        if ST.kind == "void" then
-          txt = "ragebot: voiding..."
-        elseif ST.kind == "attack" then
-          txt = "ragebot: attacking (" .. tostring(ST.name or "target") .. ")..."
-        else
-          txt = "ragebot: no target found..."
-        end
-        if lbl.Text ~= txt then lbl.Text = txt end
-        lbl.TextSize = link:Peek("size") or 15
-        box.BackgroundTransparency = 1 - (link:Peek("bg") or 50) / 100
-        box.Position = UDim2.new(0.5, 0, 0.5, link:Peek("yoff") or 70)
-        local c = accent()
-        for _, f in ipairs(bars) do f.BackgroundColor3 = c end
-        box.Visible = true
+        hud.set(show, state, txt, link:Peek("size") or 15, (link:Peek("bg") or 65) / 100, link:Peek("yoff") or 70)
       end)
       return {
         Destroy = function()
           conn:Disconnect()
-          pcall(function() gui:Destroy() end)
+          hud.destroy()
         end
       }
     end
