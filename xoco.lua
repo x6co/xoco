@@ -26168,13 +26168,70 @@ do
       curModal.BackgroundTransparency = 1
       curModal.Size = UDim2.fromOffset(0, 0)
       curModal.Parent = curGui
-      local curImg = Instance.new("ImageLabel")
-      curImg.BackgroundTransparency = 1
-      curImg.Image = "rbxasset://textures/Cursors/KeyboardMouse/ArrowCursor.png"
-      curImg.Size = UDim2.fromOffset(28, 28)
-      curImg.AnchorPoint = Vector2.new(0.2, 0.1)
-      curImg.ZIndex = 1000
-      curImg.Parent = curGui
+      local curRoot = Instance.new("Frame")
+      curRoot.BackgroundTransparency = 1
+      curRoot.Size = UDim2.fromOffset(0, 0)
+      curRoot.AnchorPoint = Vector2.new(0, 0)
+      curRoot.Rotation = -28
+      curRoot.ZIndex = 1000
+      curRoot.Parent = curGui
+      local curFills = {}
+      local HEAD, SCALE = 22, 1.0
+      local function slice(i, grow, color, z)
+        local w = math.floor(i * 0.55) + 1 + grow * 2
+        local f = Instance.new("Frame")
+        f.BorderSizePixel = 0
+        f.BackgroundColor3 = color
+        f.AnchorPoint = Vector2.new(0.5, 0)
+        f.Position = UDim2.fromOffset(0, i - grow)
+        f.Size = UDim2.fromOffset(w, 1 + grow * 2)
+        f.ZIndex = z
+        f.Parent = curRoot
+        return f
+      end
+      for i = 0, HEAD do slice(i, 1, Color3.new(0, 0, 0), 1000) end
+      for i = 0, 8 do
+        local f = Instance.new("Frame")
+        f.BorderSizePixel = 0
+        f.BackgroundColor3 = Color3.new(0, 0, 0)
+        f.AnchorPoint = Vector2.new(0.5, 0)
+        f.Position = UDim2.fromOffset(0, HEAD - 1 + i)
+        f.Size = UDim2.fromOffset(8, 1)
+        f.ZIndex = 1000
+        f.Parent = curRoot
+      end
+      for i = 0, HEAD do curFills[#curFills + 1] = slice(i, 0, Color3.new(1, 1, 1), 1001) end
+      for i = 0, 7 do
+        local f = Instance.new("Frame")
+        f.BorderSizePixel = 0
+        f.AnchorPoint = Vector2.new(0.5, 0)
+        f.Position = UDim2.fromOffset(0, HEAD - 1 + i)
+        f.Size = UDim2.fromOffset(6, 1)
+        f.ZIndex = 1001
+        f.Parent = curRoot
+        curFills[#curFills + 1] = f
+      end
+      for i = 0, 1 do
+        local f = Instance.new("Frame")
+        f.BorderSizePixel = 0
+        f.AnchorPoint = Vector2.new(0.5, 0)
+        f.Position = UDim2.fromOffset(0, HEAD + 7 + i)
+        f.Size = UDim2.fromOffset(8, 1)
+        f.ZIndex = 1000
+        f.BackgroundColor3 = Color3.new(0, 0, 0)
+        f.Parent = curRoot
+      end
+      local function paintCursor()
+        local ok, col = pcall(function() return a.H().colors.window.element.accent end)
+        local c = Color3.fromRGB(110, 190, 255)
+        if ok and col then
+          local okc, v = pcall(function() return at(col) end)
+          if okc and typeof(v) == "Color3" then c = v end
+        end
+        for _, f in ipairs(curFills) do f.BackgroundColor3 = c end
+      end
+      paintCursor()
+      pcall(function() au(a.H().colors.window.element.accent, paintCursor) end)
       local curConn
       au(aq.isOpen, function(aA)
         curGui.Enabled = aA
@@ -26182,7 +26239,7 @@ do
         if aA then
           curConn = __S.RunService.RenderStepped:Connect(function()
             local m = __S.UserInputService:GetMouseLocation()
-            curImg.Position = UDim2.fromOffset(m.X, m.Y)
+            curRoot.Position = UDim2.fromOffset(m.X, m.Y)
             if __S.UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
               __S.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
             end
