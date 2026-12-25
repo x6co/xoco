@@ -72775,6 +72775,60 @@ do
         rays[i] = r
       end
       local frameN = 0
+      local panels, panelSig = {}, ""
+      local NPAN = 26
+      local function seqFor(A, B, Cc)
+        return ColorSequence.new({
+          ColorSequenceKeypoint.new(0, Cc:Lerp(A, 0.35)),
+          ColorSequenceKeypoint.new(0.25, Cc),
+          ColorSequenceKeypoint.new(0.55, B),
+          ColorSequenceKeypoint.new(0.85, A),
+          ColorSequenceKeypoint.new(1, A:Lerp(B, 0.5))
+        })
+      end
+      local function profile()
+        return NumberSequence.new({
+          NumberSequenceKeypoint.new(0, 1),
+          NumberSequenceKeypoint.new(0.18, 0.86),
+          NumberSequenceKeypoint.new(0.45, 0.52),
+          NumberSequenceKeypoint.new(0.72, 0.18),
+          NumberSequenceKeypoint.new(0.9, 0.34),
+          NumberSequenceKeypoint.new(1, 1)
+        })
+      end
+      for i = 1, NPAN do
+        local idx = mkSeg(135, 340)
+        local part = aPl[idx]
+        part.Material = Enum.Material.SmoothPlastic
+        part.Transparency = 1
+        local sg = Instance.new("SurfaceGui")
+        sg.Face = Enum.NormalId.Front
+        sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+        sg.CanvasSize = Vector2.new(512, 1024)
+        sg.LightInfluence = 0
+        sg.Brightness = 3
+        sg.AlwaysOnTop = false
+        pcall(function() sg.MaxDistance = 1e6 end)
+        sg.Parent = part
+        local layers = {}
+        for L = 1, 2 do
+          local img = Instance.new("ImageLabel")
+          img.BackgroundTransparency = 1
+          img.AnchorPoint = Vector2.new(0.5, 0.5)
+          img.Position = UDim2.fromScale(0.5, 0.5)
+          img.Size = UDim2.fromScale(L == 1 and 1 or 0.7, L == 1 and 1 or 1.05)
+          img.Image = "rbxasset://textures/particles/smoke_main.dds"
+          img.ImageTransparency = 0.3
+          img.ScaleType = Enum.ScaleType.Stretch
+          img.Parent = sg
+          local gr = Instance.new("UIGradient")
+          gr.Rotation = 90
+          gr.Transparency = profile()
+          gr.Parent = img
+          layers[L] = {img = img, gr = gr}
+        end
+        panels[i] = {idx = idx, az = (i / NPAN - 0.5) * math.rad(290), ph = rnd(0, 6.28), layers = layers, R = 400 + rnd(-30, 50)}
+      end
       local stars = {}
       local function addStar(dir, size, col, sp)
         local s = Instance.new("Part")
@@ -72882,7 +72936,7 @@ do
                 local prof = kk < 0.1 and kk / 0.1 or (1 - kk) ^ 1.6
                 local b = prof * (0.4 + 0.6 * wave) * (0.9 + 0.1 * math.noise(t * 0.7, i * 0.37, k))
                 local pt = aPl[idx]
-                pt.Transparency = 1 - 0.78 * math.clamp(b, 0, 1)
+                pt.Transparency = 1 - 0.26 * math.clamp(b, 0, 1)
                 pt.Color = gcol(kk)
               end
             end
@@ -72903,9 +72957,32 @@ do
               if upd2 then
                 local b = (1 - kk) ^ 1.2 * flick * 0.8
                 local pt = aPl[idx]
-                pt.Transparency = 1 - math.clamp(b, 0, 0.85)
+                pt.Transparency = 1 - math.clamp(b, 0, 0.5)
                 pt.Color = green:Lerp(Color3.new(1, 1, 1), 0.4 * (1 - kk)):Lerp(teal, kk)
               end
+            end
+          end
+          local sig = tostring(green) .. tostring(teal) .. tostring(violet)
+          local recolor = sig ~= panelSig
+          if recolor then panelSig = sig end
+          local seq = recolor and seqFor(green, teal, violet) or nil
+          for i, pn in ipairs(panels) do
+            local az = pn.az + math.sin(t * 0.06 + pn.ph) * 0.05
+            local R = pn.R + math.sin(t * 0.21 + pn.ph) * 25
+            local sway = math.sin(t * 0.32 + pn.az * 6 + pn.ph) * 45
+            local side = Vector3.new(math.cos(az), 0, math.sin(az))
+            local pos = C + Vector3.new(math.sin(az) * R, 0, -math.cos(az) * R) + side * sway + Vector3.new(0, 215 + math.sin(t * 0.28 + i * 0.5) * 24, 0)
+            aCl[pn.idx] = CFrame.lookAt(pos, Vector3.new(C.X, pos.Y, C.Z)) * CFrame.Angles(0, 0, math.sin(t * 0.17 + pn.ph) * 0.07)
+            local wave = 0.5 + 0.5 * math.sin(pn.az * 4.5 - travel * 2.2)
+            local wave2 = 0.5 + 0.5 * math.sin(pn.az * 2.3 + travel * 1.3 + pn.ph)
+            local l1, l2 = pn.layers[1], pn.layers[2]
+            l1.img.ImageTransparency = 0.42 - 0.3 * wave
+            l2.img.ImageTransparency = 0.55 - 0.35 * wave2
+            l2.img.Position = UDim2.fromScale(0.5 + math.sin(t * 0.4 + pn.ph) * 0.14, 0.5 + math.sin(t * 0.23 + pn.ph) * 0.03)
+            l2.gr.Offset = Vector2.new(0, math.sin(t * 0.3 + pn.ph) * 0.08)
+            if seq then
+              l1.gr.Color = seq
+              l2.gr.Color = seq
             end
           end
           pcall(Workspace.BulkMoveTo, Workspace, aPl, aCl, Enum.BulkMoveMode.FireCFrameChanged)
