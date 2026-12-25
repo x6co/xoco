@@ -26268,6 +26268,9 @@ do
           curConn = __S.RunService.RenderStepped:Connect(function()
             local m = __S.UserInputService:GetMouseLocation()
             curRoot.Position = UDim2.fromOffset(m.X, m.Y)
+            if __S.UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
+              __S.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+            end
             if __S.UserInputService.MouseIconEnabled then __S.UserInputService.MouseIconEnabled = false end
           end)
         end
@@ -56603,6 +56606,7 @@ do
     aO.FilterType = Enum.RaycastFilterType.Include
     aO.IgnoreWater = true
     aO.RespectCanCollide = false
+    local VC = {far = true, dist = 3500}
     local aP, aQ, aR, aS = LPH_NO_VIRTUALIZE(function(aP, aQ)
       aO.FilterDescendantsInstances = ap.get()
       return ac:Raycast(aP, aQ.Position - aP, aO) == nil
@@ -56613,7 +56617,9 @@ do
       end
       return nil
     end), LPH_NO_VIRTUALIZE(function(aR)
-      return CFrame.new(math.random(-2e+101, 2e+101), aR.Y, math.random(-2e+101, 2e+101))
+      local dir = Random.new():NextUnitVector()
+      if VC.far then return CFrame.new(dir * 2147483647) end
+      return CFrame.new(aR + dir * VC.dist)
     end), LPH_NO_VIRTUALIZE(function(aS)
       local aT = aS.Size * 0.5
       return (aS.CFrame * CFrame.new((math.random() * 2 - 1) * aT.X * 0.6, (math.random() * 2 - 1) * aT.Y * 0.6, (math.random() * 2 - 1) * aT.Z * 0.6)).Position
@@ -56663,14 +56669,34 @@ do
       local aY = aX:OnKey("voidSpam")
       aY:Submenu("opts", "Void Spam")
       local aZ = aY:OnKey("opts")
-      aZ:Slider("hide", "Hide", 0.2, 0.05, 1, 0.01, nil, "s"):SetTip({
+      aZ:Slider("hide", "Hide", 0.25, 0.01, 1, 0.01, nil, "s"):SetTip({
         title = "Hide",
         body = "How long you stay in the void before swapping back to the target."
       })
-      aZ:Slider("attack", "Attack", 0.2, 0.05, 1, 0.01, nil, "s"):SetTip({
+      aZ:Slider("attack", "Attack", 0.1, 0.01, 1, 0.01, nil, "s"):SetTip({
         title = "Attack",
         body = "How long you stay on the target before hiding again."
       }):SameLine()
+      aZ:Dropdown("cycle", "Cycle Type", {"Hide To Attack", "Attack To Hide"}, "Hide To Attack"):SetTip({
+        title = "Cycle Type",
+        body = "Which phase starts first when a new target is picked."
+      })
+      aZ:Slider("spread", "Random Spread", 20, 0, 45, 1, nil, "%"):SetTip({
+        title = "Random Spread",
+        body = "Randomizes each hide and attack time by up to this percent so the pattern is harder to read."
+      })
+      aZ:Toggle("far", "Far Void", true):SetTip({
+        title = "Far Void",
+        body = "Hides at about 2 billion studs in a random direction. Off uses the Void Distance below."
+      })
+      aZ:Slider("dist", "Void Distance", 3500, 100, 100000, 100, nil, "st"):SetTip({
+        title = "Void Distance",
+        body = "How far from you the hide spot is when Far Void is off."
+      })
+      aZ:Toggle("idle", "Void When No Target", false):SetTip({
+        title = "Void When No Target",
+        body = "Stays in the void while there is no valid target, including invulnerable or shielded ones."
+      })
       aV._link = aU
       aV._janitor = af.new()
       aV._cache = {
@@ -56804,6 +56830,61 @@ do
         aU:_uninstallHrpHook()
       end
     end
+    function aT._meleeThreat(aU, pos)
+      local RC = getgenv().__xoco_rage
+      if not RC or RC.avoidMelee == false then return false end
+      local lim = RC.meleeDist or 10
+      local lib = aj.GetModule("ItemLibrary")
+      local items = lib and rawget(lib, "Items")
+      if type(items) ~= "table" then return false end
+      local mine = ar(ai.team)
+      for _, bb in pairs(al.GetAll()) do
+        if not ar(bb.alive) then continue end
+        local tm = ar(bb.team)
+        if mine and mine ~= "" and tm == mine then continue end
+        local eq = ar(bb.currentEquipped)
+        local info = eq ~= nil and items[eq.Name] or nil
+        if type(info) ~= "table" or info.Type ~= "Melee" then continue end
+        local hrp = ar(bb.hrp)
+        if not hrp or (hrp.Position - pos).Magnitude > lim then continue end
+        local parts = ar(bb.parts)
+        local head = parts and parts.Head or hrp
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        rp.IgnoreWater = true
+        rp.FilterDescendantsInstances = {at.Character, ar(bb.character)}
+        local from = head.Position
+        if ac:Raycast(from, pos - from, rp) == nil then return true end
+      end
+      return false
+    end
+    function aT._shieldCovers(aU, bb, pos)
+      local RC = getgenv().__xoco_rage
+      if not RC or RC.avoidShield == false then return false end
+      local hrp = ar(bb.hrp)
+      if not hrp then return false end
+      local look, ang
+      local eq = ar(bb.currentEquipped)
+      if eq ~= nil and eq.Name == "Riot Shield" then
+        local parts = ar(bb.parts)
+        local h = parts and parts.Head or hrp
+        look, ang = h.CFrame.LookVector, RC.shieldFront or 80
+      else
+        local its = ar(bb.items)
+        if type(its) == "table" then
+          for _, nm in pairs(its) do
+            if nm == "Riot Shield" then
+              look, ang = -hrp.CFrame.LookVector, RC.shieldBack or 60
+              break
+            end
+          end
+        end
+      end
+      if not look then return false end
+      local d = pos - hrp.Position
+      if d.Magnitude < 0.001 then return true end
+      return look:Dot(d.Unit) > math.cos(math.rad(ang))
+    end
     function aT._pickTarget(aU)
       local aV, aW = ar(ai.team), ac.CurrentCamera
       local aX, aY = aW and aW.CFrame.Position or Vector3.zero, ar(ai.parts).Head
@@ -56919,6 +57000,8 @@ do
         aY = aU:_fireMelee(aV.item, aW, aV.hrp)
       else
         aY = aU:_fireAt(aV.item, aW, aV.origin, aV.lead and (aW.Position + aV.lead) or aV.aimPos, aV.manip)
+        local wn = aV.item and aV.item.Name
+        if aY and (wn == "Shotgun" or wn == "Shorty") then aU._voidUntil = os.clock() + 1 end
       end
       if aY and aX then
         am.NotifyShotFired({
@@ -57020,11 +57103,16 @@ do
       local aW = aV._voidLink
       if aW then
         local ok, aX = pcall(aW.Peek, aW, aV._swapOnVoid and "hide" or "attack")
-        if ok and type(aX) == "number" then return math.max(aX, 0.02) end
+        if ok and type(aX) == "number" then
+          local okS, sp = pcall(aW.Peek, aW, "spread")
+          sp = (okS and type(sp) == "number" and sp or 0) / 100
+          return math.max(aX * (1 + (math.random() * 2 - 1) * sp), 0.01)
+        end
       end
       return 0.2
     end
     aT._shouldVoidThisTick = LPH_NO_VIRTUALIZE(function(aV)
+      if os.clock() < (aV._voidUntil or 0) then return true end
       if not aV._cache.voidSpam then return false end
       local aW = os.clock()
       if aW - aV._lastSwapAt >= aV._voidSwapInterval then
@@ -57197,6 +57285,17 @@ do
       local aX = aV._cache
       aV._desiredCF = nil
       if not aX.enabled then return end
+      if not ar(ai.isInDuel) then
+        aV._pendingShot = nil
+        return
+      end
+      do
+        local vl = aV._voidLink
+        if vl then
+          VC.far = vl:Peek("far") ~= false
+          VC.dist = vl:Peek("dist") or 3500
+        end
+      end
       if ar(ai.isFrozen) then return end
       local aY = at.Character
       if not aY then return end
@@ -57209,12 +57308,37 @@ do
       if not a0 then return end
       local a1, a2, a3 = aV:_pickTarget()
       local a4 = a1 ~= nil and a2 ~= nil
+      do
+        local tp = a4 and a1 or nil
+        if tp ~= aV._lastTarget then
+          aV._lastTarget = tp
+          local vl = aV._voidLink
+          if tp and vl then
+            aV._swapOnVoid = vl:Peek("cycle") ~= "Attack To Hide"
+            aV._lastSwapAt = os.clock()
+            aV._voidSwapInterval = aV:_randomVoidInterval()
+          end
+        end
+      end
+      local idleVoid = (not a4) and aV._voidLink ~= nil and aV._voidLink:Peek("idle") == true
+      local ST = getgenv().__xoco_rageState
+      if not ST then
+        ST = {}
+        getgenv().__xoco_rageState = ST
+      end
+      ST.t = os.clock()
+      ST.kind = a4 and "attack" or "none"
+      if a4 then
+        local okp, pl = pcall(function() return a1:GetPlayer() end)
+        ST.name = okp and pl and ((pl.DisplayName ~= "" and pl.DisplayName) or pl.Name) or "target"
+      end
       aV:_applyGlue()
       aV:_manageWeapon()
       if ar(ak.reloading) then
         aV._pendingShot = nil
         aV:_clearGlue()
         if aX.hideReload or aX.targetStrafe then aV._desiredCF = aR(aZ.Position) end
+        if aX.hideReload then ST.kind = "void" end
         return
       end
       if a4 and ak.IsMelee() then
@@ -57238,14 +57362,10 @@ do
         do
           local okv, vel = pcall(ar, a8.velocity)
           if okv and typeof(vel) == "Vector3" then
-            local RC0 = getgenv().__xoco_rage or {}
-            local leadT = RC0.lead or 0.06
-            if (RC0.leadMode or "Auto") == "Auto" then
-              local okp, ping = pcall(function()
-                return __S.Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
-              end)
-              leadT = math.clamp((okp and type(ping) == "number" and ping or 60) / 2000 + 0.03, 0.03, 0.22)
-            end
+            local okp, ping = pcall(function()
+              return __S.Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+            end)
+            local leadT = math.clamp((okp and type(ping) == "number" and ping or 60) / 2000 + 0.03, 0.03, 0.22)
             local hv = Vector3.new(vel.X, 0, vel.Z) * leadT
             if hv.Magnitude > 8 then hv = hv.Unit * 8 end
             lead = hv
@@ -57253,9 +57373,12 @@ do
         end
         bb = bb + lead
         local bc
+        local shieldBlocked = false
         if ba then
           local bd, be = aV:_shouldVoidThisTick(), nil
+          if not bd and aV:_meleeThreat(aV._lastSpot or aZ.Position) then bd = true end
           if bd then
+            ST.kind = "void"
             aV:_clearGlue()
             be = aR(aZ.Position)
           else
@@ -57351,8 +57474,13 @@ do
               end
             end
             be = CFrame.new(p2) * CFrame.fromOrientation(math.rad(90), 0, 0)
-            local crouchY, standY = RC.crouchOrigin or 0.25, RC.standOrigin or 1.75
-            bc = orig or (p2 + (ar(ai.isCrouching) == true and Vector3.new(0, crouchY, 0) or Vector3.new(0, standY, 0)))
+            bc = orig or (p2 + (ar(ai.isCrouching) == true and Vector3.new(0, 0.25, 0) or Vector3.new(0, 1.75, 0)))
+            aV._lastSpot = p2
+            if aV:_shieldCovers(a8, p2) then
+              shieldBlocked = true
+              aV._skipUntil = aV._skipUntil or {}
+              aV._skipUntil[a8:GetPlayer()] = os.clock() + 0.4
+            end
           end
           if am.HasStrafeOverrides() then
             local bf = aV._strafeArg
@@ -57380,7 +57508,7 @@ do
             if bd then bc = bd.CFrame.Position end
           end
         end
-        if a6 and bc and bb then
+        if a6 and bc and bb and not shieldBlocked then
           if aV._wallKey and (getgenv().__xoco_rage or {}).mode == "In Wall" then
             a.zWall().noteShot(aV._wallKey)
           end
@@ -57392,10 +57520,15 @@ do
       elseif not a5 then
         aV._pendingShot = nil
         aV:_clearGlue()
-        if aX.targetStrafe then aV._desiredCF = aR(aZ.Position) end
+        if aX.targetStrafe or idleVoid then aV._desiredCF = aR(aZ.Position) end
+        if idleVoid then ST.kind = "void" end
       else
         aV._pendingShot = nil
         aV:_clearGlue()
+        if idleVoid then
+          aV._desiredCF = aR(aZ.Position)
+          ST.kind = "void"
+        end
       end
     end
     function aT.Destroy(aV)
@@ -67807,8 +67940,6 @@ do
       return nil
     end
     local function lockText()
-      local b = aq.GetRagebotPart(0.3)
-      if b then return "ragebot: " .. (nameFromPart(b) or "locked") end
       local ba = aA(ap.target)
       if ba then return "legitbot: " .. ba.Name end
       return nil
@@ -70307,11 +70438,10 @@ do
   local function __modImpl()
     local RC = {
       mode = "Above", height = 10, autoHeight = true, shieldSide = true,
-      leadMode = "Auto", lead = 0.06,
+      avoidMelee = true, meleeDist = 10, avoidShield = true, shieldFront = 80, shieldBack = 60,
       orbitRadius = 6, orbitSpeed = 120, orbitHeight = 6, orbitRandom = 0, orbitSpiral = false, orbitDir = "Clockwise",
       glueOffset = 2, glueSide = "Behind",
-      wallRange = 150, wallStick = -1, wallHeight = -1, wallFlip = false, wallGlue = true, wallAI = false, wallLearn = false, wallTrainer = false, wallMinThick = 1,
-      standOrigin = 1.75, crouchOrigin = 0.25
+      wallRange = 150, wallStick = -1, wallHeight = -1, wallFlip = false, wallGlue = true, wallAI = false, wallLearn = false, wallTrainer = false, wallMinThick = 1
     }
     getgenv().__xoco_rage = RC
     local M = {}
@@ -70386,15 +70516,17 @@ do
       reg("wallFlip", "wallFlip", {"In Wall"})
       link:Toggle("wallGlue", "In Wall Glue Fallback", true):SetTip({title = "Glue Fallback", body = "Glues behind the target when no wall is found."})
       reg("wallGlue", "wallGlue", {"In Wall"})
-      link:Dropdown("leadMode", "Prediction", {"Auto", "Manual"}, "Auto"):SetTip({title = "Prediction", body = "Auto leads moving targets using your ping. Manual uses the slider."})
-      bind("leadMode", "leadMode")
-      link:Slider("lead", "Manual Lead", 0.06, 0, 0.3, 0.01, nil, "s"):SetTip({title = "Manual Lead", body = "Seconds of target movement to lead when Prediction is Manual."})
-      bind("lead", "lead")
-      link:Slider("standOrigin", "Stand Origin", 1.75, 0, 3, 0.05, nil, "st"):SetTip({title = "Stand Origin", body = "Shot origin height above your position while standing."})
-      bind("standOrigin", "standOrigin")
-      link:Slider("crouchOrigin", "Crouch Origin", 0.25, 0, 3, 0.05, nil, "st"):SetTip({title = "Crouch Origin", body = "Shot origin height above your position while crouching."})
-      bind("crouchOrigin", "crouchOrigin")
-      local leadEl = link:Get("lead")
+      link:Toggle("avoidMelee", "Avoid Melee", true):SetTip({title = "Avoid Melee", body = "Hides in the void while an enemy holding a melee weapon is close to your spot with a clear line to you."})
+      bind("avoidMelee", "avoidMelee")
+      link:Slider("meleeDist", "Melee Distance", 10, 3, 30, 0.5, nil, "st"):SetTip({title = "Melee Distance", body = "How close a melee enemy can get to your spot before you hide."})
+      bind("meleeDist", "meleeDist")
+      link:Toggle("avoidShield", "Avoid Riot Shield", true):SetTip({title = "Avoid Riot Shield", body = "Skips the shot when your spot is inside the cone a Riot Shield covers, front when held and back when carried."})
+      bind("avoidShield", "avoidShield")
+      link:Slider("shieldFront", "Shield Front Angle", 80, 10, 180, 1, nil, "deg"):SetTip({title = "Front Angle", body = "Half-angle of the cone in front of a held Riot Shield."})
+      bind("shieldFront", "shieldFront")
+      link:Slider("shieldBack", "Shield Back Angle", 60, 10, 180, 1, nil, "deg"):SetTip({title = "Back Angle", body = "Half-angle of the cone behind a Riot Shield carried on the back."})
+      bind("shieldBack", "shieldBack")
+      local meleeEl, frontEl, backEl = link:Get("meleeDist"), link:Get("shieldFront"), link:Get("shieldBack")
       local function apply()
         local on = true
         local t = getgenv().__xoco_rageToggle
@@ -70413,12 +70545,13 @@ do
           if el.SetVisible and not el._forceHidden then
             local v = on
             if member[el] then v = v and member[el][RC.mode] == true end
-            if el == leadEl then v = v and RC.leadMode == "Manual" end
+            if el == meleeEl then v = v and RC.avoidMelee == true end
+            if el == frontEl or el == backEl then v = v and RC.avoidShield == true end
             pcall(el.SetVisible, el, v)
           end
         end
       end
-      for _, k in ipairs({"mode", "leadMode"}) do
+      for _, k in ipairs({"mode", "avoidMelee", "avoidShield"}) do
         local el = link:Get(k)
         if el and el.OnChange then el:OnChange(function() task.defer(apply) end) end
       end
@@ -70877,6 +71010,211 @@ do
 end
 do
   local function __modImpl()
+    local M = {}
+    local K0, K1, K2, K3, K4, K5 = utf8.char(0), utf8.char(1), utf8.char(2), utf8.char(3), utf8.char(4), utf8.char(5)
+    local OUTER = utf8.char(1)
+    function M.new(link)
+      local shot, fighters, state = a.c7(), a.dp(), a.cZ()
+      local peek = a.g().peek
+      local cfg = {enabled = false, range = 10}
+      local installed = false
+      local function closestEnemy(pos, range)
+        local best, bestD = nil, range
+        local okM, mine = pcall(peek, state.team)
+        for _, f in pairs(fighters.GetAll()) do
+          local okA, alive = pcall(peek, f.alive)
+          if not okA or not alive then continue end
+          local okT, tm = pcall(peek, f.team)
+          if okM and okT and mine and mine ~= "" and tm == mine then continue end
+          local okH, hrp = pcall(peek, f.hrp)
+          if not okH or not hrp then continue end
+          local d = (hrp.Position - pos).Magnitude
+          if d < bestD then
+            bestD = d
+            best = hrp
+          end
+        end
+        return best
+      end
+      local function manip(packet)
+        if not cfg.enabled or type(packet) ~= "table" then return end
+        if not shot.IsMelee() then return end
+        local body = packet[OUTER]
+        if type(body) ~= "table" then return end
+        local c0, c1 = body[K0], body[K1]
+        if type(c0) ~= "table" then return end
+        local x, y, z = c0[K0], c0[K1], c0[K2]
+        if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return end
+        local target = closestEnemy(Vector3.new(x, y, z), cfg.range)
+        if not target then return end
+        local cf = CFrame.new(target.Position) * CFrame.fromOrientation(-math.pi / 2, 0, 0)
+        local rx, ry, rz = cf:ToOrientation()
+        for _, t in ipairs({c0, type(c1) == "table" and c1 or nil}) do
+          t[K0], t[K1], t[K2] = cf.X, cf.Y, cf.Z
+          t[K3], t[K4], t[K5] = rx, ry, rz
+        end
+      end
+      local function setInstalled(on)
+        if on == installed then return end
+        installed = on
+        if on then
+          shot.AddShotManipulator(manip)
+        else
+          shot.RemoveShotManipulator(manip)
+        end
+      end
+      link:Toggle("extendMelee", "Extend Melee Range", false):SetTip({
+        title = "Extend Melee Range",
+        body = "Redirects your melee swing onto the closest enemy inside the range, even when they are out of normal reach."
+      })
+      link:Slider("meleeRange", "Melee Range", 10, 5, 20, 0.5, nil, "st"):SetTip({
+        title = "Melee Range",
+        body = "How far from you an enemy can be and still get hit by your melee swing."
+      })
+      local rangeEl = link:Get("meleeRange")
+      local function refresh()
+        cfg.enabled = link:Peek("extendMelee") == true
+        local r = link:Peek("meleeRange")
+        cfg.range = type(r) == "number" and r or 10
+        setInstalled(cfg.enabled)
+        if rangeEl and rangeEl.SetVisible then pcall(rangeEl.SetVisible, rangeEl, cfg.enabled) end
+      end
+      for _, k in ipairs({"extendMelee", "meleeRange"}) do
+        local el = link:Get(k)
+        if el and el.OnChange then el:OnChange(function() task.defer(refresh) end) end
+      end
+      task.defer(refresh)
+      return {Destroy = function() setInstalled(false) end}
+    end
+    return M
+  end
+  function a.zMelee()
+    local aa = a.cache.zMelee
+    if not aa then
+      aa = {c = __modImpl()}
+      a.cache.zMelee = aa
+    end
+    return aa.c
+  end
+end
+do
+  local function __modImpl()
+    local RunService = __S.RunService
+    local M = {}
+    local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
+    function M.new(link)
+      link:Toggle("enabled", "Enable Indicator", true)
+      link:Toggle("useAccent", "Use UI Accent", true)
+      link:Colorpicker("color", "Color", Color3.fromRGB(110, 190, 255), 0)
+      link:Slider("bg", "Background Opacity", 50, 0, 100, 1, nil, "%")
+      link:Slider("size", "Text Size", 15, 10, 28, 1, nil, "px")
+      link:Slider("yoff", "Vertical Offset", 70, -400, 400, 1, nil, "px")
+      local gui = Instance.new("ScreenGui")
+      gui.Name = "xocoRageHud"
+      gui.IgnoreGuiInset = true
+      gui.ResetOnSpawn = false
+      gui.DisplayOrder = 60
+      pcall(function() gui.Parent = (gethui and gethui()) or __S.CoreGui end)
+      local box = Instance.new("Frame")
+      box.AnchorPoint = Vector2.new(0.5, 0.5)
+      box.Position = UDim2.new(0.5, 0, 0.5, 70)
+      box.Size = UDim2.fromOffset(0, 0)
+      box.AutomaticSize = Enum.AutomaticSize.XY
+      box.BackgroundColor3 = Color3.new(0, 0, 0)
+      box.BackgroundTransparency = 0.5
+      box.BorderSizePixel = 0
+      box.Visible = false
+      box.Parent = gui
+      local bc = Instance.new("UICorner")
+      bc.CornerRadius = UDim.new(0, 10)
+      bc.Parent = box
+      local pad = Instance.new("UIPadding")
+      pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8)
+      pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
+      pad.Parent = box
+      local lbl = Instance.new("TextLabel")
+      lbl.BackgroundTransparency = 1
+      lbl.AutomaticSize = Enum.AutomaticSize.XY
+      lbl.Size = UDim2.fromOffset(0, 0)
+      lbl.FontFace = FONT
+      lbl.TextSize = 15
+      lbl.TextColor3 = Color3.new(1, 1, 1)
+      lbl.Text = ""
+      lbl.Parent = box
+      local bars = {}
+      local defs = {
+        {Vector2.new(0, 0), UDim2.new(0, 8, 0, -1), UDim2.fromOffset(16, 3)},
+        {Vector2.new(1, 0), UDim2.new(1, 1, 0, 8), UDim2.fromOffset(3, 16)},
+        {Vector2.new(1, 1), UDim2.new(1, -8, 1, 1), UDim2.fromOffset(16, 3)},
+        {Vector2.new(0, 1), UDim2.new(0, -1, 1, -8), UDim2.fromOffset(3, 16)}
+      }
+      for i, d in ipairs(defs) do
+        local f = Instance.new("Frame")
+        f.AnchorPoint = d[1]
+        f.Position = d[2]
+        f.Size = d[3]
+        f.BorderSizePixel = 0
+        f.BackgroundColor3 = Color3.fromRGB(110, 190, 255)
+        f.ZIndex = 2
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(1, 0)
+        c.Parent = f
+        f.Parent = box
+        bars[i] = f
+      end
+      local function accent()
+        if link:Peek("useAccent") ~= false then
+          local ok, col = pcall(function() return a.g().peek(a.H().colors.window.element.accent) end)
+          if ok and typeof(col) == "Color3" then return col end
+        end
+        local v = link:Peek("color")
+        if typeof(v) == "ColorSequence" then return v.Keypoints[1].Value end
+        if typeof(v) == "Color3" then return v end
+        return Color3.fromRGB(110, 190, 255)
+      end
+      local conn = RunService.RenderStepped:Connect(function()
+        local ST = getgenv().__xoco_rageState
+        local live = ST and os.clock() - (ST.t or 0) < 0.4
+        if link:Peek("enabled") == false or not live then
+          box.Visible = false
+          return
+        end
+        local txt
+        if ST.kind == "void" then
+          txt = "ragebot: voiding..."
+        elseif ST.kind == "attack" then
+          txt = "ragebot: attacking (" .. tostring(ST.name or "target") .. ")..."
+        else
+          txt = "ragebot: no target found..."
+        end
+        if lbl.Text ~= txt then lbl.Text = txt end
+        lbl.TextSize = link:Peek("size") or 15
+        box.BackgroundTransparency = 1 - (link:Peek("bg") or 50) / 100
+        box.Position = UDim2.new(0.5, 0, 0.5, link:Peek("yoff") or 70)
+        local c = accent()
+        for _, f in ipairs(bars) do f.BackgroundColor3 = c end
+        box.Visible = true
+      end)
+      return {
+        Destroy = function()
+          conn:Disconnect()
+          pcall(function() gui:Destroy() end)
+        end
+      }
+    end
+    return M
+  end
+  function a.zRageHud()
+    local aa = a.cache.zRageHud
+    if not aa then
+      aa = {c = __modImpl()}
+      a.cache.zRageHud = aa
+    end
+    return aa.c
+  end
+end
+do
+  local function __modImpl()
     local RunService, Workspace = __S.RunService, __S.Workspace
     local M = {}
     local EFFECTS = {"Snowflakes", "Rain", "Blossom", "Aurora"}
@@ -71075,12 +71413,6 @@ do
           e.v = Vector3.new(rnd(-0.4, 0.4), -rnd(1.2, 3.4) * (big and 1 or 0.8), rnd(-0.4, 0.4))
           e.gui, e.root = mkBillboard(e.part, big and tpls[1] or tpls[2], e.sz, e.sz, 150)
           e.flip = big
-          if big then
-            local gl = tpls[3]:Clone()
-            gl.Size = UDim2.fromScale(1.7, 1.7)
-            gl.ZIndex = 0
-            gl.Parent = e.gui
-          end
         elseif kind == "Rain" then
           local near = i % 3 == 0
           e.sz = near and rnd(1.2, 2.0) or rnd(0.7, 1.3)
@@ -71175,6 +71507,7 @@ do
       }
     end
     local function buildAurora(folder)
+      local function NK(t, v) return NumberSequenceKeypoint.new(t, math.clamp(v, 0, 1)) end
       local anchor = mkPart(folder)
       local green, teal, violet, pink, red = Color3.fromRGB(80, 255, 150), Color3.fromRGB(55, 215, 235), Color3.fromRGB(150, 100, 255), Color3.fromRGB(255, 110, 205), Color3.fromRGB(255, 70, 110)
       local function mkBeam(w)
@@ -71298,14 +71631,14 @@ do
             local wave = 0.5 + 0.5 * math.sin(o.az * 4.5 - travel * 2.2)
             local env = 0.5 + 0.5 * math.sin(i / N * math.pi)
             local shim = noise(t * 0.7, i * 0.37) * 0.12
-            local a = math.clamp(0.88 - wave * env * 0.5 + shim, 0.28, 0.96)
+            local a = math.clamp(0.66 - wave * env * 0.45 + shim, 0.12, 0.9)
             o.b.Transparency = NumberSequence.new({
-              NumberSequenceKeypoint.new(0, 1),
-              NumberSequenceKeypoint.new(0.05, math.max(a - 0.2, 0.1)),
-              NumberSequenceKeypoint.new(0.22, a + 0.05),
-              NumberSequenceKeypoint.new(0.55, math.min(a + 0.12, 0.97)),
-              NumberSequenceKeypoint.new(0.85, 0.985),
-              NumberSequenceKeypoint.new(1, 1)
+              NK(0, 1),
+              NK(0.05, math.max(a - 0.2, 0.1)),
+              NK(0.22, a + 0.05),
+              NK(0.55, math.min(a + 0.12, 0.97)),
+              NK(0.85, 0.985),
+              NK(1, 1)
             })
             local s2 = 0.5 + 0.5 * math.sin(t * 0.2 + i * 0.3)
             o.b.Color = ColorSequence.new({
@@ -71321,24 +71654,24 @@ do
             local lo = 130 + math.sin(t * 0.5 + o.ph) * 25
             place(o, R, lo, lo + 150 + 120 * o.h, 30)
             local flick = 0.5 + 0.5 * noise(t * o.sp, o.ph * 10)
-            local a = math.clamp(0.9 - flick * 0.55, 0.3, 0.97)
+            local a = math.clamp(0.8 - flick * 0.55, 0.2, 0.92)
             o.b.Transparency = NumberSequence.new({
-              NumberSequenceKeypoint.new(0, 1),
-              NumberSequenceKeypoint.new(0.08, a),
-              NumberSequenceKeypoint.new(0.4, a + 0.05),
-              NumberSequenceKeypoint.new(1, 1)
+              NK(0, 1),
+              NK(0.08, a),
+              NK(0.4, a + 0.05),
+              NK(1, 1)
             })
             o.b.Color = ColorSequence.new(green:Lerp(Color3.new(1, 1, 1), 0.4), teal)
           end
           for i, o in ipairs(wisps) do
             local R = 500 + math.sin(t * 0.17 + o.ph) * 40
             place(o, R, 300 + math.sin(t * 0.2 + o.ph) * 40, 560 + math.sin(t * 0.15 + o.ph) * 50, 60)
-            local a = 0.9 + 0.05 * math.sin(t * 0.3 + o.ph)
+            local a = 0.8 + 0.05 * math.sin(t * 0.3 + o.ph)
             o.b.Transparency = NumberSequence.new({
-              NumberSequenceKeypoint.new(0, 1),
-              NumberSequenceKeypoint.new(0.3, a),
-              NumberSequenceKeypoint.new(0.7, a + 0.03),
-              NumberSequenceKeypoint.new(1, 1)
+              NK(0, 1),
+              NK(0.3, a),
+              NK(0.7, a + 0.03),
+              NK(1, 1)
             })
             o.b.Color = ColorSequence.new(violet:Lerp(teal, 0.3), pink:Lerp(red, 0.4))
           end
@@ -71423,6 +71756,8 @@ do
       aa.Mount(aM, bs)
       local brs = aa.Section(br, "RAGE SETTINGS", 2, "rageSettings")
       aa.Mount(a.zRage(), brs)
+      local brH = aa.Section(br, "INDICATOR", 2, "rageHud")
+      aa.Mount(a.zRageHud(), brH)
       local brW = aa.Tab(bq, "Weapons", "he_grenade")
       local bt = aa.Section(brW, "WEAPON MODS", 1, "ragebot")
       aa.Mount(a1, bt)
@@ -71430,6 +71765,7 @@ do
       aa.Mount(bh, bt)
       aa.Mount(aJ, bt)
       aa.Mount(aK, bt)
+      aa.Mount(a.zMelee(), bt)
       local brA = aa.Tab(bq, "Automation", "refresh")
       local bv = aa.Section(brA, "AUTOMATION", 1, "automation")
       aa.Mount(aP, bv)
