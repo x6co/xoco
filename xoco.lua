@@ -46561,6 +46561,13 @@ do
           return
         end
         local bp, bq, br = bn.aimEnabled, bn.bulletRedirectionEnabled, bn.triggerEnabled
+        do
+          local rt = getgenv().__xoco_rageToggle
+          if rt and bp then
+            local okR, onR = pcall(a.g().peek, rt._state)
+            if okR and onR == true then bp = false end
+          end
+        end
         if bn.cnd_waitForScope or bn.trg_waitForScope then
           local bs = bm.isScopedIn ~= nil and bm.isScopedIn() or false
           if bn.cnd_waitForScope and not bs then
@@ -56863,10 +56870,6 @@ do
       })
       aU:Options("strafe", "Void Spam")
       local aX = aU:OnKey("strafe")
-      aW:Toggle("hideReload", "Hide While Reloading", true):SetTip({
-        title = "Hide While Reloading",
-        body = "Moves you to a void position while your gun is reloading so enemies cannot hit you, then returns when the reload ends."
-      })
       aW:Toggle("bait", "Bait", false):SetTip({
         title = "Bait",
         body = "Alternates between a decoy spot beside the target and the attack position, so the target aims at the decoy while you shoot."
@@ -56903,8 +56906,7 @@ do
         strafeHeight = 0,
         voidSpam = false,
         weaponPriority = table.clone(aA),
-        onEmpty = aB[1],
-        hideReload = true
+        onEmpty = aB[1]
       }
       aV._voidLink = aZ
       aV._hideDmgLink = aW
@@ -56914,7 +56916,6 @@ do
         if type(a_) == "string" then aV._cache.weaponPriority = slotPriority(a_) end
         local a0 = aW:Peek("onEmpty")
         if type(a0) == "string" then aV._cache.onEmpty = a0 end
-        aV._cache.hideReload = aW:Peek("hideReload") ~= false
       end
       aV._strafeAngle = 0
       aV._spiralPhase = 0
@@ -57401,7 +57402,8 @@ do
       aU._realCF = aW.CFrame
       aU._realLV, aU._realAV = aW.AssemblyLinearVelocity, aW.AssemblyAngularVelocity
       aU._spoofedCFrame = aU._realCF
-      aU._spoofCFrame = true
+      local rsV = getgenv().__xoco_rageState
+      aU._spoofCFrame = not (rsV and rsV.kind == "void" and os.clock() - (rsV.t or 0) < 0.1)
       aW.CFrame = aV
       if aT._physRepTerrain then
         pcall(function()
@@ -58153,8 +58155,9 @@ do
         end
         aV._pendingShot = nil
         aV:_clearGlue()
-        if aX.hideReload or aX.targetStrafe then aV._desiredCF = aR(aZ.Position) end
-        if aX.hideReload then ST.kind = "void" end
+        aV._desiredCF = aR(aZ.Position)
+        aV._settleUntil = os.clock() + 0.09
+        ST.kind = "void"
         return
       end
       aV._reloadSince = nil
